@@ -3,6 +3,7 @@ package pl.kopia;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.gl.SimpleFramebuffer;
@@ -40,8 +41,28 @@ public final class ScreenCopy {
         main.beginWrite(false);
     }
 
+    /** Liczba na ciemnym tle, dopasowana do rozmiaru okienka. */
+    private static void drawNumber(DrawContext context, Region r, float x1, float y1, float x2, float y2) {
+        TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
+        float screenW = context.getScaledWindowWidth();
+        float screenH = context.getScaledWindowHeight();
+        String value = HudNumbers.in(r.srcX * screenW, r.srcY * screenH,
+                r.srcW * screenW, r.srcH * screenH);
+
+        context.fill((int) x1, (int) y1, (int) x2, (int) y2, 0x90000000);
+
+        // 26 x 10 to miejsce na najdluzsza liczbe, np. 88.8
+        float size = Math.min((x2 - x1) / 26f, (y2 - y1) / 10f);
+        context.getMatrices().push();
+        context.getMatrices().translate((x1 + x2) / 2f, (y1 + y2) / 2f, 0f);
+        context.getMatrices().scale(size, size, 1f);
+        context.drawText(renderer, value, -renderer.getWidth(value) / 2, -4, 0xFFFFFFFF, true);
+        context.getMatrices().pop();
+        context.draw();
+    }
+
     public static void draw(DrawContext context, Region r) {
-        if (copy == null) return;
+        if (copy == null && !r.numberOnly) return;
         context.draw();
 
         float screenW = context.getScaledWindowWidth();
@@ -56,6 +77,11 @@ public final class ScreenCopy {
         float u2 = r.srcX + r.srcW;
         float v1 = 1f - r.srcY;
         float v2 = 1f - (r.srcY + r.srcH);
+
+        if (r.numberOnly) {
+            drawNumber(context, r, x1, y1, x2, y2);
+            return;
+        }
 
         RenderSystem.disableDepthTest();
         RenderSystem.disableBlend();

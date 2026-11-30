@@ -41,6 +41,7 @@ public class KopiaClient implements ClientModInitializer {
         HudRenderCallback.EVENT.addPhaseOrdering(early, Event.DEFAULT_PHASE);
 
         HudRenderCallback.EVENT.register(early, (context, tickCounter) -> {
+            HudNumbers.stop(); // dalej sa juz dodatki innych modow i nasze kopie
             boolean editing = MinecraftClient.getInstance().currentScreen instanceof KopiaScreen;
             if (editing || !Regions.LIST.isEmpty()) {
                 ScreenCopy.capture(context);

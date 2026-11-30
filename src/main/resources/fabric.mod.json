@@ -6,6 +6,7 @@
   "description": "Kopiuje zaznaczony fragment ekranu na zywo.",
   "environment": "client",
   "entrypoints": { "client": ["pl.kopia.KopiaClient"] },
+  "mixins": ["kopiaekranu.mixins.json"],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "1.21.4",
