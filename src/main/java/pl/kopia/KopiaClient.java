@@ -4,10 +4,12 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class KopiaClient implements ClientModInitializer {
@@ -33,16 +35,22 @@ public class KopiaClient implements ClientModInitializer {
             wasDown[0] = down;
         });
 
-        HudRenderCallback.EVENT.register((context, tickCounter) -> {
-            boolean editing = MinecraftClient.getInstance().currentScreen instanceof KopiaScreen;
-            if (!editing && Regions.LIST.isEmpty()) return;
+        // Zdjecie obrazu robimy we wczesnej fazie, zanim inne mody (np. tracery)
+        // dorysuja cos na HUD-zie. Kopie rysujemy pozniej, w zwyklej fazie.
+        Identifier early = Identifier.of("kopiaekranu", "early");
+        HudRenderCallback.EVENT.addPhaseOrdering(early, Event.DEFAULT_PHASE);
 
-            // Najpierw zapisujemy obraz gry, dopiero potem rysujemy kopie
-            ScreenCopy.capture(context);
-            if (!editing) {
-                for (Region region : Regions.LIST) {
-                    ScreenCopy.draw(context, region);
-                }
+        HudRenderCallback.EVENT.register(early, (context, tickCounter) -> {
+            boolean editing = MinecraftClient.getInstance().currentScreen instanceof KopiaScreen;
+            if (editing || !Regions.LIST.isEmpty()) {
+                ScreenCopy.capture(context);
+            }
+        });
+
+        HudRenderCallback.EVENT.register((context, tickCounter) -> {
+            if (MinecraftClient.getInstance().currentScreen instanceof KopiaScreen) return;
+            for (Region region : Regions.LIST) {
+                ScreenCopy.draw(context, region);
             }
         });
     }
