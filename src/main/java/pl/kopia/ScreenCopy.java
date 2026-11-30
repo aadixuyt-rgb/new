@@ -41,6 +41,11 @@ public final class ScreenCopy {
     }
 
     public static void draw(DrawContext context, Region r) {
+        if (r.server) {
+            ServerMessages.draw(context, r);
+            context.draw();
+            return;
+        }
         if (r.textOnly) {
             HudText.draw(context, r);
             context.draw();

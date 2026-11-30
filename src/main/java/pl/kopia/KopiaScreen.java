@@ -37,8 +37,8 @@ public class KopiaScreen extends Screen {
             textOnly = !textOnly;
             b.setMessage(modeLabel());
         }).dimensions(x + 80, 10, 76, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Napisy"), b -> {
-            if (client != null) client.setScreen(new TextListScreen(this));
+        addDrawableChild(ButtonWidget.builder(Text.literal("Wiadomości"), b -> {
+            if (client != null) client.setScreen(new MessageListScreen(this));
         }).dimensions(x + 160, 10, 76, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Usuń okna"), b -> {
             Regions.LIST.clear();

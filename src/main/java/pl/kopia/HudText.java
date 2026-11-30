@@ -15,9 +15,9 @@ public final class HudText {
     private static final List<Line> LINES = new ArrayList<>();
     private static boolean collecting;
 
-    /** Napis: pozycja na ekranie, skala, kolor, tresc i klucz na liscie */
+    /** Napis: pozycja na ekranie, skala, kolor i tresc */
     private record Line(float x, float y, float scaleX, float scaleY,
-                        int color, boolean shadow, OrderedText text, String key) {}
+                        int color, boolean shadow, OrderedText text) {}
 
     /** Pojedynczy znak i jego przesuniecie wewnatrz napisu */
     private record Glyph(float offset, OrderedText text) {}
@@ -33,22 +33,16 @@ public final class HudText {
         collecting = false;
     }
 
-    public static void add(OrderedText text, float x, float y, int color, boolean shadow, Matrix4f matrix) {
+    public static void add(DrawContext context, OrderedText text, int x, int y, int color, boolean shadow) {
         if (!collecting) return;
-        StringBuilder plain = new StringBuilder();
-        text.accept((index, style, codePoint) -> {
-            plain.appendCodePoint(codePoint);
-            return true;
-        });
-        if (plain.toString().isBlank()) return;
-
+        Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
         Vector3f pos = matrix.transformPosition(x, y, 0f, new Vector3f());
-        LINES.add(new Line(pos.x, pos.y, matrix.m00(), matrix.m11(), color, shadow, text,
-                TextFilter.register(plain.toString())));
+        LINES.add(new Line(pos.x, pos.y, matrix.m00(), matrix.m11(), color, shadow, text));
     }
 
     /**
-     * Rysuje znaki, ktore leza w prostokacie i naleza do napisow wybranych na liscie.
+     * Bierze pierwszy napis, ktory ma znaki w prostokacie (ten pod spodem,
+     * jesli cos go potem zaslonilo) i rysuje tylko te znaki.
      */
     public static void draw(DrawContext context, Region r) {
         TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
@@ -60,7 +54,6 @@ public final class HudText {
         float bottom = top + r.srcH * screenH;
 
         for (Line line : LINES) {
-            if (!TextFilter.isVisible(line.key)) continue;
             float middle = line.y + 4f * line.scaleY;
             if (middle < top || middle > bottom) continue;
 
@@ -76,6 +69,8 @@ public final class HudText {
                 cursor[0] += width;
                 return true;
             });
+            if (inside.isEmpty()) continue;
+
             for (Glyph glyph : inside) {
                 float sourceX = line.x + glyph.offset * line.scaleX;
                 context.getMatrices().push();
@@ -87,6 +82,7 @@ public final class HudText {
                 context.drawText(renderer, glyph.text, 0, 0, line.color, line.shadow);
                 context.getMatrices().pop();
             }
+            return;
         }
     }
 }

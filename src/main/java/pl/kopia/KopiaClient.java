@@ -1,24 +1,40 @@
 package pl.kopia;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.hud.ClientBossBar;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
-
-import java.util.Locale;
+import pl.kopia.mixin.BossBarHudAccessor;
 
 public class KopiaClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Regions.load();
-        TextFilter.load();
+        ServerMessages.load();
+
+        // Zwykle wiadomosci serwera na czacie (napisy nad paskiem lapie ServerTextMixin)
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) ServerMessages.receive("Czat", message);
+        });
+
+        // Paski bossa sa odswiezane, dopoki widnieja na ekranie
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player == null) return;
+            BossBarHudAccessor bars = (BossBarHudAccessor) client.inGameHud.getBossBarHud();
+            for (ClientBossBar bar : bars.kopia$getBossBars().values()) {
+                ServerMessages.receive("Pasek bossa", bar.getName());
+            }
+        });
 
         KeyBinding open = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.kopia.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.kopia"));
@@ -44,36 +60,18 @@ public class KopiaClient implements ClientModInitializer {
         HudRenderCallback.EVENT.addPhaseOrdering(early, Event.DEFAULT_PHASE);
 
         HudRenderCallback.EVENT.register(early, (context, tickCounter) -> {
+            HudText.stop(); // dalej sa dodatki innych modow i nasze kopie
             boolean editing = MinecraftClient.getInstance().currentScreen instanceof KopiaScreen;
             if (editing || !Regions.LIST.isEmpty()) {
                 ScreenCopy.capture(context);
             }
         });
 
-        // Pozna faza: po innych modach, wiec ich napisy tez sa juz zebrane
-        Identifier late = Identifier.of("kopiaekranu", "late");
-        HudRenderCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, late);
-        HudRenderCallback.EVENT.register(late, (context, tickCounter) -> {
-            HudText.stop();
-            MinecraftClient client = MinecraftClient.getInstance();
-            if (client.currentScreen instanceof KopiaScreen
-                    || client.currentScreen instanceof TextListScreen) return;
-
+        HudRenderCallback.EVENT.register((context, tickCounter) -> {
+            Screen screen = MinecraftClient.getInstance().currentScreen;
+            if (screen instanceof KopiaScreen || screen instanceof MessageListScreen) return;
             for (Region region : Regions.LIST) {
                 ScreenCopy.draw(context, region);
-            }
-            if (TextFilter.settings.showHearts && client.player != null) {
-                // Pod pierwszym okienkiem, a gdy go nie ma - w lewym gornym rogu
-                int x = 5;
-                int y = 5;
-                if (!Regions.LIST.isEmpty()) {
-                    Region first = Regions.LIST.get(0);
-                    x = (int) (first.x * context.getScaledWindowWidth());
-                    y = (int) ((first.y + first.srcH * first.scale) * context.getScaledWindowHeight()) + 3;
-                }
-                String hearts = String.format(Locale.ROOT, "Serca: %.1f / %.1f",
-                        client.player.getHealth() / 2f, client.player.getMaxHealth() / 2f);
-                context.drawText(client.textRenderer, hearts, x, y, 0xFFFF5555, true);
             }
         });
     }
