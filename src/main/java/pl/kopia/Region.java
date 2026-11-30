@@ -11,4 +11,6 @@ public class Region {
     public float x, y;
     /** Powiekszenie (1 = oryginalny rozmiar) */
     public float scale = 1f;
+    /** true = pokazuj tylko zaznaczona czesc napisu, bez tla */
+    public boolean textOnly;
 }

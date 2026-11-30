@@ -35,16 +35,23 @@ public class KopiaClient implements ClientModInitializer {
             wasDown[0] = down;
         });
 
-        // Liczby czytamy tylko z napisow narysowanych przed wczesna faza,
-        // wiec dodatki innych modow i nasze okienka nie sa brane pod uwage.
+        // Zdjecie obrazu robimy we wczesnej fazie, zanim inne mody (np. tracery)
+        // dorysuja cos na HUD-zie. Kopie rysujemy pozniej, w zwyklej fazie.
         Identifier early = Identifier.of("kopiaekranu", "early");
         HudRenderCallback.EVENT.addPhaseOrdering(early, Event.DEFAULT_PHASE);
-        HudRenderCallback.EVENT.register(early, (context, tickCounter) -> HudNumbers.stop());
+
+        HudRenderCallback.EVENT.register(early, (context, tickCounter) -> {
+            HudText.stop(); // dalej sa dodatki innych modow i nasze kopie
+            boolean editing = MinecraftClient.getInstance().currentScreen instanceof KopiaScreen;
+            if (editing || !Regions.LIST.isEmpty()) {
+                ScreenCopy.capture(context);
+            }
+        });
 
         HudRenderCallback.EVENT.register((context, tickCounter) -> {
             if (MinecraftClient.getInstance().currentScreen instanceof KopiaScreen) return;
             for (Region region : Regions.LIST) {
-                NumberView.draw(context, region);
+                ScreenCopy.draw(context, region);
             }
         });
     }
