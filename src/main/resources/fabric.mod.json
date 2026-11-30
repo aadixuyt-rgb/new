@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "kopiaekranu",
+  "version": "1.0.0",
+  "name": "Kopia Ekranu",
+  "description": "Kopiuje zaznaczony fragment ekranu na zywo.",
+  "environment": "client",
+  "entrypoints": { "client": ["pl.kopia.KopiaClient"] },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

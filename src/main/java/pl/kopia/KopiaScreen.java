@@ -1,0 +1,207 @@
+package pl.kopia;
+
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.text.Text;
+
+/** Zaznaczanie, przesuwanie i powiekszanie kopii. */
+public class KopiaScreen extends Screen {
+    private static final int HANDLE = 6;
+
+    private boolean selecting;
+    private boolean dragging;
+    private double startX, startY, endX, endY;
+
+    private Region grabbed;
+    private boolean resizing;
+    private double grabX, grabY;
+
+    public KopiaScreen() {
+        super(Text.literal("Kopia Ekranu"));
+    }
+
+    @Override
+    protected void init() {
+        if (selecting) return; // podczas zaznaczania nie ma guzikow
+
+        int x = width / 2 - 155;
+        addDrawableChild(ButtonWidget.builder(Text.literal("Zaznacz"), b -> {
+            selecting = true;
+            clearAndInit();
+        }).dimensions(x, 10, 100, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Usuń wszystko"), b -> {
+            Regions.LIST.clear();
+            Regions.save();
+        }).dimensions(x + 105, 10, 100, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), b -> close())
+                .dimensions(x + 210, 10, 100, 20).build());
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (selecting) {
+            if (button == 0) {
+                dragging = true;
+                startX = endX = mouseX;
+                startY = endY = mouseY;
+            }
+            return true;
+        }
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+
+        Region r = regionAt(mouseX, mouseY);
+        if (r == null) return false;
+
+        if (button == 1) { // prawy przycisk usuwa
+            Regions.LIST.remove(r);
+            Regions.save();
+        } else if (button == 0) {
+            grabbed = r;
+            resizing = mouseX >= right(r) - HANDLE && mouseY >= bottom(r) - HANDLE;
+            grabX = mouseX - r.x * width;
+            grabY = mouseY - r.y * height;
+            // kliknieta kopia na wierzch
+            Regions.LIST.remove(r);
+            Regions.LIST.add(r);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        if (dragging) {
+            endX = clamp(mouseX, 0, width);
+            endY = clamp(mouseY, 0, height);
+            return true;
+        }
+        if (grabbed != null) {
+            if (resizing) {
+                double scaleX = (mouseX - grabbed.x * width) / (grabbed.srcW * width);
+                double scaleY = (mouseY - grabbed.y * height) / (grabbed.srcH * height);
+                grabbed.scale = (float) clamp(Math.max(scaleX, scaleY), 0.25, 10);
+            } else {
+                grabbed.x = (float) (clamp(mouseX - grabX, 0, width - 10) / width);
+                grabbed.y = (float) (clamp(mouseY - grabY, 0, height - 10) / height);
+            }
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (dragging && button == 0) {
+            dragging = false;
+            selecting = false;
+            createRegion();
+            clearAndInit();
+            return true;
+        }
+        if (grabbed != null) {
+            grabbed = null;
+            Regions.save();
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        Region r = selecting ? null : regionAt(mouseX, mouseY);
+        if (r == null) return false;
+        r.scale = (float) clamp(r.scale * (vertical > 0 ? 1.1 : 1 / 1.1), 0.25, 10);
+        Regions.save();
+        return true;
+    }
+
+    private void createRegion() {
+        double x = Math.min(startX, endX);
+        double y = Math.min(startY, endY);
+        double w = Math.abs(endX - startX);
+        double h = Math.abs(endY - startY);
+        if (w < 4 || h < 4) return; // przypadkowy klik
+
+        Region r = new Region();
+        r.srcX = (float) (x / width);
+        r.srcY = (float) (y / height);
+        r.srcW = (float) (w / width);
+        r.srcH = (float) (h / height);
+        // kopia pojawia sie na srodku
+        r.x = 0.5f - r.srcW / 2;
+        r.y = 0.5f - r.srcH / 2;
+        Regions.LIST.add(r);
+        Regions.save();
+    }
+
+    private double right(Region r) {
+        return (r.x + r.srcW * r.scale) * width;
+    }
+
+    private double bottom(Region r) {
+        return (r.y + r.srcH * r.scale) * height;
+    }
+
+    private Region regionAt(double mouseX, double mouseY) {
+        for (int i = Regions.LIST.size() - 1; i >= 0; i--) {
+            Region r = Regions.LIST.get(i);
+            if (mouseX >= r.x * width && mouseX <= right(r)
+                    && mouseY >= r.y * height && mouseY <= bottom(r)) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    /** Bez rozmycia i przyciemnienia - trzeba widziec, co sie zaznacza. */
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        // W trybie zaznaczania chowamy kopie, zeby nie zaslanialy ekranu
+        if (!selecting) {
+            for (Region r : Regions.LIST) {
+                ScreenCopy.draw(context, r);
+                int x1 = (int) (r.x * width);
+                int y1 = (int) (r.y * height);
+                int x2 = (int) right(r);
+                int y2 = (int) bottom(r);
+                context.drawBorder(x1, y1, x2 - x1, y2 - y1, 0xFFFFFFFF);
+                context.fill(x2 - HANDLE, y2 - HANDLE, x2, y2, 0xFFFFFF55);
+            }
+        }
+
+        super.render(context, mouseX, mouseY, delta);
+
+        if (dragging) {
+            int x = (int) Math.min(startX, endX);
+            int y = (int) Math.min(startY, endY);
+            int w = (int) Math.abs(endX - startX);
+            int h = (int) Math.abs(endY - startY);
+            context.fill(x, y, x + w, y + h, 0x3055FF55);
+            context.drawBorder(x, y, w, h, 0xFF55FF55);
+        }
+
+        String hint = selecting
+                ? "Przeciągnij myszką, żeby zaznaczyć miejsce"
+                : "Przeciągnij: przesuń | żółty róg lub kółko: rozmiar | prawy klik: usuń";
+        context.drawCenteredTextWithShadow(textRenderer, hint, width / 2, selecting ? 10 : 36, 0xFFFFFF);
+    }
+
+    @Override
+    public void close() {
+        Regions.save();
+        super.close();
+    }
+
+    @Override
+    public boolean shouldPause() {
+        return false;
+    }
+}
