@@ -9,9 +9,6 @@ import net.minecraft.text.Text;
 public class KopiaScreen extends Screen {
     private static final int HANDLE = 6;
 
-    /** Tryb dla nowo zaznaczanych miejsc */
-    private static boolean numberOnly;
-
     private boolean selecting;
     private boolean dragging;
     private double startX, startY, endX, endY;
@@ -28,25 +25,17 @@ public class KopiaScreen extends Screen {
     protected void init() {
         if (selecting) return; // podczas zaznaczania nie ma guzikow
 
-        int x = width / 2 - 187;
+        int x = width / 2 - 155;
         addDrawableChild(ButtonWidget.builder(Text.literal("Zaznacz"), b -> {
             selecting = true;
             clearAndInit();
-        }).dimensions(x, 10, 90, 20).build());
-        addDrawableChild(ButtonWidget.builder(modeLabel(), b -> {
-            numberOnly = !numberOnly;
-            b.setMessage(modeLabel());
-        }).dimensions(x + 95, 10, 90, 20).build());
+        }).dimensions(x, 10, 100, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Usuń wszystko"), b -> {
             Regions.LIST.clear();
             Regions.save();
-        }).dimensions(x + 190, 10, 90, 20).build());
+        }).dimensions(x + 105, 10, 100, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), b -> close())
-                .dimensions(x + 285, 10, 90, 20).build());
-    }
-
-    private static Text modeLabel() {
-        return Text.literal("Tryb: " + (numberOnly ? "liczba" : "obraz"));
+                .dimensions(x + 210, 10, 100, 20).build());
     }
 
     @Override
@@ -134,7 +123,6 @@ public class KopiaScreen extends Screen {
         if (w < 4 || h < 4) return; // przypadkowy klik
 
         Region r = new Region();
-        r.numberOnly = numberOnly;
         r.srcX = (float) (x / width);
         r.srcY = (float) (y / height);
         r.srcW = (float) (w / width);
@@ -179,7 +167,7 @@ public class KopiaScreen extends Screen {
         // W trybie zaznaczania chowamy kopie, zeby nie zaslanialy ekranu
         if (!selecting) {
             for (Region r : Regions.LIST) {
-                ScreenCopy.draw(context, r);
+                NumberView.draw(context, r);
                 int x1 = (int) (r.x * width);
                 int y1 = (int) (r.y * height);
                 int x2 = (int) right(r);

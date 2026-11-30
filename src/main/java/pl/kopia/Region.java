@@ -11,6 +11,4 @@ public class Region {
     public float x, y;
     /** Powiekszenie (1 = oryginalny rozmiar) */
     public float scale = 1f;
-    /** true = pokazuj tylko liczbe odczytana z napisu */
-    public boolean numberOnly;
 }
