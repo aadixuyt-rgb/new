@@ -12,10 +12,13 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Locale;
+
 public class KopiaClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Regions.load();
+        TextFilter.load();
 
         KeyBinding open = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.kopia.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.kopia"));
@@ -41,17 +44,36 @@ public class KopiaClient implements ClientModInitializer {
         HudRenderCallback.EVENT.addPhaseOrdering(early, Event.DEFAULT_PHASE);
 
         HudRenderCallback.EVENT.register(early, (context, tickCounter) -> {
-            HudText.stop(); // dalej sa dodatki innych modow i nasze kopie
             boolean editing = MinecraftClient.getInstance().currentScreen instanceof KopiaScreen;
             if (editing || !Regions.LIST.isEmpty()) {
                 ScreenCopy.capture(context);
             }
         });
 
-        HudRenderCallback.EVENT.register((context, tickCounter) -> {
-            if (MinecraftClient.getInstance().currentScreen instanceof KopiaScreen) return;
+        // Pozna faza: po innych modach, wiec ich napisy tez sa juz zebrane
+        Identifier late = Identifier.of("kopiaekranu", "late");
+        HudRenderCallback.EVENT.addPhaseOrdering(Event.DEFAULT_PHASE, late);
+        HudRenderCallback.EVENT.register(late, (context, tickCounter) -> {
+            HudText.stop();
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (client.currentScreen instanceof KopiaScreen
+                    || client.currentScreen instanceof TextListScreen) return;
+
             for (Region region : Regions.LIST) {
                 ScreenCopy.draw(context, region);
+            }
+            if (TextFilter.settings.showHearts && client.player != null) {
+                // Pod pierwszym okienkiem, a gdy go nie ma - w lewym gornym rogu
+                int x = 5;
+                int y = 5;
+                if (!Regions.LIST.isEmpty()) {
+                    Region first = Regions.LIST.get(0);
+                    x = (int) (first.x * context.getScaledWindowWidth());
+                    y = (int) ((first.y + first.srcH * first.scale) * context.getScaledWindowHeight()) + 3;
+                }
+                String hearts = String.format(Locale.ROOT, "Serca: %.1f / %.1f",
+                        client.player.getHealth() / 2f, client.player.getMaxHealth() / 2f);
+                context.drawText(client.textRenderer, hearts, x, y, 0xFFFF5555, true);
             }
         });
     }

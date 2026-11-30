@@ -11,4 +11,5 @@ Wrzuć `.jar` do folderu `mods` razem z Fabric API.
 2. Kliknij **Zaznacz** i przeciągnij myszką prostokąt.
 3. Kopia pojawi się na środku. Przeciągnij ją, zmień rozmiar żółtym rogiem lub kółkiem.
 Przycisk **Tryb** przed zaznaczeniem: **napis** pokazuje tylko zaznaczoną część napisu HUD (bez tła), **obraz** kopiuje cały prostokąt.
+Przycisk **Napisy** pokazuje wykryte napisy HUD i ich źródło. Klik zmienia TAK/NIE. **Serca** dodaje Twoje zdrowie.
 4. Prawy klik usuwa kopię. **Gotowe** zamyka GUI, kopia zostaje na ekranie.

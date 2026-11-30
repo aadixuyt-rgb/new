@@ -28,21 +28,24 @@ public class KopiaScreen extends Screen {
     protected void init() {
         if (selecting) return; // podczas zaznaczania nie ma guzikow
 
-        int x = width / 2 - 187;
+        int x = width / 2 - 198;
         addDrawableChild(ButtonWidget.builder(Text.literal("Zaznacz"), b -> {
             selecting = true;
             clearAndInit();
-        }).dimensions(x, 10, 90, 20).build());
+        }).dimensions(x, 10, 76, 20).build());
         addDrawableChild(ButtonWidget.builder(modeLabel(), b -> {
             textOnly = !textOnly;
             b.setMessage(modeLabel());
-        }).dimensions(x + 95, 10, 90, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Usuń wszystko"), b -> {
+        }).dimensions(x + 80, 10, 76, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Napisy"), b -> {
+            if (client != null) client.setScreen(new TextListScreen(this));
+        }).dimensions(x + 160, 10, 76, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Usuń okna"), b -> {
             Regions.LIST.clear();
             Regions.save();
-        }).dimensions(x + 190, 10, 90, 20).build());
+        }).dimensions(x + 240, 10, 76, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), b -> close())
-                .dimensions(x + 285, 10, 90, 20).build());
+                .dimensions(x + 320, 10, 76, 20).build());
     }
 
     private static Text modeLabel() {
