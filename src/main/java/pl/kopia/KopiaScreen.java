@@ -30,11 +30,16 @@ public class KopiaScreen extends Screen {
         activeRegion = region;
     }
 
+    private Text modeLabel() {
+        return Text.literal("Tryb: " + (activeRegion == null || activeRegion.serverTextOnly
+                ? "serwer" : "obraz"));
+    }
+
     @Override
     protected void init() {
         if (selecting) return;
 
-        int x = width / 2 - 190;
+        int x = width / 2 - 230;
         addDrawableChild(ButtonWidget.builder(Text.literal("Zaznacz"), b -> {
             selecting = true;
             clearAndInit();
@@ -42,13 +47,19 @@ public class KopiaScreen extends Screen {
         addDrawableChild(ButtonWidget.builder(Text.literal("Wiadomości"), b -> {
             if (client != null) client.setScreen(new MessageListScreen(this, activeRegion));
         }).dimensions(x + 82, 10, 94, 20).build());
+        addDrawableChild(ButtonWidget.builder(modeLabel(), b -> {
+            if (activeRegion == null) return;
+            activeRegion.serverTextOnly = !activeRegion.serverTextOnly;
+            b.setMessage(modeLabel());
+            Regions.save();
+        }).dimensions(x + 180, 10, 92, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Usuń wszystko"), b -> {
             Regions.LIST.clear();
             activeRegion = null;
             Regions.save();
-        }).dimensions(x + 180, 10, 100, 20).build());
+        }).dimensions(x + 276, 10, 100, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), b -> close())
-                .dimensions(x + 284, 10, 78, 20).build());
+                .dimensions(x + 380, 10, 78, 20).build());
     }
 
     @Override
@@ -138,6 +149,7 @@ public class KopiaScreen extends Screen {
         if (w < 4 || h < 4) return;
 
         Region r = new Region();
+        r.serverTextOnly = true; // Nowa kopia z zalozenia nie pokazuje lokalnego HUD.
         r.srcX = (float) (x / width);
         r.srcY = (float) (y / height);
         r.srcW = (float) (w / width);
@@ -204,7 +216,7 @@ public class KopiaScreen extends Screen {
 
         String hint = selecting
                 ? "Przeciągnij myszką, żeby zaznaczyć miejsce"
-                : "Kliknij kopię, by ją wybrać | przeciągnij: przesuń | żółty róg/kółko: rozmiar | prawy klik: usuń";
+                : "Nowe kopie pokazują tekst serwera | przełącz tryb, by kopiować obraz HUD";
         context.drawCenteredTextWithShadow(textRenderer, hint, width / 2, selecting ? 10 : 36, 0xFFFFFF);
     }
 
