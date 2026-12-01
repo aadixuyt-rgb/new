@@ -42,7 +42,7 @@ public final class HudText {
 
         String value = plain.toString();
         String key = ServerMessages.findKey(value);
-        if (key == null) return; // lokalne modowe napisy, itemy i tracery nie trafiaja na liste
+        if (key == null) return; // Nie rozpoznano pakietu serwera: lokalny napis jest ignorowany.
 
         Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
         Vector3f pos = matrix.transformPosition(x, y, 0f, new Vector3f());
@@ -50,9 +50,12 @@ public final class HudText {
                 color, shadow, text));
     }
 
+    /**
+     * Pusta wartosc serverMessageKey oznacza wszystkie zarejestrowane teksty
+     * serwera, ktore leza w obszarze zrodlowym. Ustawiony klucz ogranicza kopie
+     * do jednego komunikatu wybranego dwuklikiem na liscie.
+     */
     public static void draw(DrawContext context, Region region) {
-        if (region.serverMessageKey == null) return;
-
         TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
         float screenW = context.getScaledWindowWidth();
         float screenH = context.getScaledWindowHeight();
@@ -62,14 +65,16 @@ public final class HudText {
         float bottom = top + region.srcH * screenH;
 
         for (Line line : LINES) {
-            if (!line.key.equals(region.serverMessageKey)) continue;
+            if (region.serverMessageKey != null
+                    && !line.key.equals(region.serverMessageKey)) continue;
 
             int[] range = ServerMessages.selectionRange(line.key, line.plain);
-            if (range == null) return;
+            if (range == null) continue;
+
             float lineMiddle = line.y + 4f * line.scaleY;
             if (lineMiddle < top || lineMiddle > bottom) continue;
 
-            // Jesli zaznaczono liczbe, wyswietl ja jako 00.0 (np. 0 -> 00.0).
+            // Jesli dla tej wiadomosci zapisano liczbe, wyswietl ja jako 00.0.
             String selectedNumber = ServerMessages.selectedNumber(line.key, line.plain);
             if (selectedNumber != null) {
                 try {
@@ -92,7 +97,7 @@ public final class HudText {
                 } catch (NumberFormatException ignored) {
                     // Nie rysuj, jesli token nie jest liczba.
                 }
-                return;
+                continue;
             }
 
             List<Glyph> inside = new ArrayList<>();
@@ -125,7 +130,6 @@ public final class HudText {
                 context.drawText(renderer, glyph.text, 0, 0, line.color, line.shadow);
                 context.getMatrices().pop();
             }
-            return;
         }
     }
 }
