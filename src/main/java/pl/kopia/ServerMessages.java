@@ -2,127 +2,176 @@ package pl.kopia;
 
 import com.google.gson.Gson;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** Wiadomosci z serwera i wybor, ktore z nich pokazywac w okienku. */
+/** Wiadomosci zapisywane sa tylko wtedy, gdy przyszly w pakiecie od serwera. */
 public final class ServerMessages {
-    /** Ostatnia wersja wiadomosci danego rodzaju */
-    public record Message(String source, Text text, long time) {}
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir()
+            .resolve("kopiaekranu_serwer.json");
+    private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)?");
+    private static final Map<String, SavedMessage> MESSAGES = new LinkedHashMap<>();
 
-    private static final int LIMIT = 100;
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("kopiaekranu_serwer.json");
-    private static final Set<String> SELECTED = new HashSet<>();
+    /** ALL, RANGE lub NUMBER. */
+    public static final class SavedMessage {
+        public String source = "";
+        public String sample = "";
+        public String selectionMode = "ALL";
+        public int selectionStart;
+        public int selectionEnd;
+        public int numberIndex;
 
-    /** Kolejnosc: najdawniej odebrane na poczatku */
-    private static final Map<String, Message> SEEN = new LinkedHashMap<>(64, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Message> eldest) {
-            return size() > LIMIT;
-        }
-    };
+        public SavedMessage() {}
+    }
 
     private ServerMessages() {}
-
-    public static void receive(String source, Text text) {
-        if (text == null) return;
-        String plain = Formatting.strip(text.getString()).trim();
-        if (plain.isEmpty()) return;
-        // Liczby zastepujemy #, zeby "Teleportacja za 3" i "za 2" byly jedna pozycja
-        String key = source + "|" + plain.replaceAll("\\d+([.,:]\\d+)*", "#");
-        SEEN.put(key, new Message(source, text, System.currentTimeMillis()));
-    }
-
-    /** Od ostatnio odebranych */
-    public static List<Map.Entry<String, Message>> list() {
-        List<Map.Entry<String, Message>> result = new ArrayList<>();
-        for (Map.Entry<String, Message> e : SEEN.entrySet()) {
-            result.add(0, Map.entry(e.getKey(), e.getValue()));
-        }
-        return result;
-    }
-
-    public static boolean isSelected(String key) {
-        return SELECTED.contains(key);
-    }
-
-    public static void toggle(String key) {
-        if (!SELECTED.remove(key)) {
-            SELECTED.add(key);
-            addWindow();
-        }
-        save();
-    }
-
-    public static void clearSelection() {
-        SELECTED.clear();
-        save();
-    }
-
-    /** Okienko na wiadomosci - mozna je przesuwac i powiekszac jak inne. */
-    private static void addWindow() {
-        if (Regions.LIST.stream().anyMatch(r -> r.server)) return;
-        Region r = new Region();
-        r.server = true;
-        r.srcW = 0.4f;
-        r.srcH = 0.1f;
-        r.x = 0.3f;
-        r.y = 0.4f;
-        Regions.LIST.add(r);
-        Regions.save();
-    }
-
-    public static void draw(DrawContext context, Region r) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        long now = System.currentTimeMillis();
-
-        List<Text> lines = new ArrayList<>();
-        for (Map.Entry<String, Message> e : SEEN.entrySet()) {
-            // Wiadomosc znika 3 sekundy po ostatnim odebraniu
-            if (SELECTED.contains(e.getKey()) && now - e.getValue().time() < 3000) {
-                lines.add(e.getValue().text());
-            }
-        }
-        if (lines.isEmpty() && client.currentScreen instanceof KopiaScreen) {
-            lines.add(Text.literal("(wiadomości z serwera)"));
-        }
-
-        context.getMatrices().push();
-        context.getMatrices().translate(
-                r.x * context.getScaledWindowWidth(), r.y * context.getScaledWindowHeight(), 0f);
-        context.getMatrices().scale(r.scale, r.scale, 1f);
-        for (int i = 0; i < lines.size(); i++) {
-            context.drawText(client.textRenderer, lines.get(i), 2, 2 + i * 10, 0xFFFFFFFF, true);
-        }
-        context.getMatrices().pop();
-    }
 
     public static void load() {
         if (!Files.exists(FILE)) return;
         try {
-            String[] saved = new Gson().fromJson(Files.readString(FILE), String[].class);
-            if (saved != null) SELECTED.addAll(Arrays.asList(saved));
+            SavedMessage[] saved = new Gson().fromJson(Files.readString(FILE), SavedMessage[].class);
+            if (saved != null) {
+                for (SavedMessage message : saved) {
+                    if (message == null || message.sample == null || message.sample.isBlank()) continue;
+                    MESSAGES.put(normalize(message.sample), message);
+                }
+            }
         } catch (IOException | RuntimeException e) {
             System.err.println("[kopiaekranu] Nie mozna wczytac " + FILE + ": " + e);
         }
     }
 
+    /** Wywolywane tylko z mixina pakietow serwera, nie z lokalnych wywolan HUD. */
+    public static void receive(String source, Text text) {
+        if (text == null) return;
+        String plain = text.getString();
+        if (plain == null || plain.isBlank()) return;
+
+        String key = normalize(plain);
+        SavedMessage saved = MESSAGES.computeIfAbsent(key, ignored -> new SavedMessage());
+        boolean changed = !plain.equals(saved.sample) || !source.equals(saved.source);
+        saved.source = source;
+        saved.sample = plain;
+        if (changed) save();
+    }
+
+    public static String findKey(String text) {
+        if (text == null || text.isBlank()) return null;
+        String key = normalize(text);
+        return MESSAGES.containsKey(key) ? key : null;
+    }
+
+    public static List<String> keys() {
+        return new ArrayList<>(MESSAGES.keySet());
+    }
+
+    public static String sample(String key) {
+        SavedMessage message = MESSAGES.get(key);
+        return message == null ? "" : message.sample;
+    }
+
+    public static String source(String key) {
+        SavedMessage message = MESSAGES.get(key);
+        return message == null ? "Serwer" : message.source;
+    }
+
+    public static int[] selectionRange(String key, String text) {
+        SavedMessage message = MESSAGES.get(key);
+        if (message == null || text == null) return null;
+
+        if ("NUMBER".equals(message.selectionMode)) {
+            Matcher matcher = NUMBER.matcher(text);
+            int index = 0;
+            while (matcher.find()) {
+                if (index++ == message.numberIndex) return new int[]{matcher.start(), matcher.end()};
+            }
+            return null;
+        }
+        if ("RANGE".equals(message.selectionMode)) {
+            int start = Math.max(0, Math.min(message.selectionStart, text.length()));
+            int end = Math.max(start, Math.min(message.selectionEnd, text.length()));
+            return end > start ? new int[]{start, end} : null;
+        }
+        return new int[]{0, text.length()};
+    }
+
+    public static String selectedNumber(String key, String text) {
+        SavedMessage message = MESSAGES.get(key);
+        if (message == null || !"NUMBER".equals(message.selectionMode)) return null;
+
+        Matcher matcher = NUMBER.matcher(text);
+        int index = 0;
+        while (matcher.find()) {
+            if (index++ == message.numberIndex) return matcher.group();
+        }
+        return null;
+    }
+
+    public static void saveSelection(String key, String sample, int start, int end) {
+        SavedMessage message = MESSAGES.get(key);
+        if (message == null || sample == null) return;
+
+        int left = Math.max(0, Math.min(Math.min(start, end), sample.length()));
+        int right = Math.max(left, Math.min(Math.max(start, end), sample.length()));
+        if (right <= left) {
+            clearSelection(key);
+            return;
+        }
+
+        // Pelny token liczbowy zapisujemy jako numer w tekscie, nie jako indeks znakow.
+        Matcher matcher = NUMBER.matcher(sample);
+        int numberIndex = 0;
+        while (matcher.find()) {
+            if (left <= matcher.start() && right >= matcher.end()) {
+                message.selectionMode = "NUMBER";
+                message.numberIndex = numberIndex;
+                message.selectionStart = matcher.start();
+                message.selectionEnd = matcher.end();
+                save();
+                return;
+            }
+            numberIndex++;
+        }
+
+        message.selectionMode = "RANGE";
+        message.selectionStart = left;
+        message.selectionEnd = right;
+        save();
+    }
+
+    public static void clearSelection(String key) {
+        SavedMessage message = MESSAGES.get(key);
+        if (message == null) return;
+        message.selectionMode = "ALL";
+        message.selectionStart = 0;
+        message.selectionEnd = message.sample.length();
+        save();
+    }
+
+    private static String normalize(String text) {
+        String normalized = NUMBER.matcher(text).replaceAll("#");
+
+        // W wierszach typu "nick 34.6 ❤" nick jest zmienny.
+        if ((text.indexOf('♥') >= 0 || text.indexOf('❤') >= 0) && NUMBER.matcher(text).find()) {
+            int normalizedSpace = normalized.indexOf(' ');
+            if (normalizedSpace > 0) normalized = "{nick}" + normalized.substring(normalizedSpace);
+        }
+        return normalized;
+    }
+
     private static void save() {
         try {
-            Files.writeString(FILE, new Gson().toJson(SELECTED));
+            Files.createDirectories(FILE.getParent());
+            Files.writeString(FILE, new Gson().toJson(MESSAGES.values()));
         } catch (IOException e) {
             System.err.println("[kopiaekranu] Nie mozna zapisac " + FILE + ": " + e);
         }

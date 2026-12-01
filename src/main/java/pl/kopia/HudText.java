@@ -9,17 +9,15 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/** Zapamietuje napisy HUD z biezacej klatki i rysuje zaznaczona czesc jednego z nich. */
+/** Zbiera tylko te linie, ktore odpowiadaja tekstom otrzymanym w pakietach serwera. */
 public final class HudText {
     private static final List<Line> LINES = new ArrayList<>();
     private static boolean collecting;
 
-    /** Napis: pozycja na ekranie, skala, kolor i tresc */
-    private record Line(float x, float y, float scaleX, float scaleY,
+    private record Line(String key, String plain, float x, float y, float scaleX, float scaleY,
                         int color, boolean shadow, OrderedText text) {}
-
-    /** Pojedynczy znak i jego przesuniecie wewnatrz napisu */
     private record Glyph(float offset, OrderedText text) {}
 
     private HudText() {}
@@ -34,51 +32,96 @@ public final class HudText {
     }
 
     public static void add(DrawContext context, OrderedText text, int x, int y, int color, boolean shadow) {
-        if (!collecting) return;
+        if (!collecting || text == null) return;
+
+        StringBuilder plain = new StringBuilder();
+        text.accept((index, style, codePoint) -> {
+            plain.appendCodePoint(codePoint);
+            return true;
+        });
+
+        String value = plain.toString();
+        String key = ServerMessages.findKey(value);
+        if (key == null) return; // lokalne modowe napisy, itemy i tracery nie trafiaja na liste
+
         Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
         Vector3f pos = matrix.transformPosition(x, y, 0f, new Vector3f());
-        LINES.add(new Line(pos.x, pos.y, matrix.m00(), matrix.m11(), color, shadow, text));
+        LINES.add(new Line(key, value, pos.x, pos.y, matrix.m00(), matrix.m11(),
+                color, shadow, text));
     }
 
-    /**
-     * Bierze pierwszy napis, ktory ma znaki w prostokacie (ten pod spodem,
-     * jesli cos go potem zaslonilo) i rysuje tylko te znaki.
-     */
-    public static void draw(DrawContext context, Region r) {
+    public static void draw(DrawContext context, Region region) {
+        if (region.serverMessageKey == null) return;
+
         TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
         float screenW = context.getScaledWindowWidth();
         float screenH = context.getScaledWindowHeight();
-        float left = r.srcX * screenW;
-        float top = r.srcY * screenH;
-        float right = left + r.srcW * screenW;
-        float bottom = top + r.srcH * screenH;
+        float left = region.srcX * screenW;
+        float top = region.srcY * screenH;
+        float right = left + region.srcW * screenW;
+        float bottom = top + region.srcH * screenH;
 
         for (Line line : LINES) {
-            float middle = line.y + 4f * line.scaleY;
-            if (middle < top || middle > bottom) continue;
+            if (!line.key.equals(region.serverMessageKey)) continue;
+
+            int[] range = ServerMessages.selectionRange(line.key, line.plain);
+            if (range == null) return;
+            float lineMiddle = line.y + 4f * line.scaleY;
+            if (lineMiddle < top || lineMiddle > bottom) continue;
+
+            // Jesli zaznaczono liczbe, wyswietl ja jako 00.0 (np. 0 -> 00.0).
+            String selectedNumber = ServerMessages.selectedNumber(line.key, line.plain);
+            if (selectedNumber != null) {
+                try {
+                    double number = Double.parseDouble(selectedNumber.replace(',', '.'));
+                    String formatted = String.format(Locale.ROOT, "%04.1f", number);
+                    float prefixWidth = renderer.getWidth(line.plain.substring(0, range[0]));
+                    float valueWidth = renderer.getWidth(selectedNumber);
+                    float sourceX = line.x + prefixWidth * line.scaleX;
+                    float sourceRight = sourceX + valueWidth * line.scaleX;
+                    if (sourceX >= left && sourceRight <= right) {
+                        context.getMatrices().push();
+                        context.getMatrices().translate(
+                                region.x * screenW + (sourceX - left) * region.scale,
+                                region.y * screenH + (line.y - top) * region.scale, 0f);
+                        context.getMatrices().scale(line.scaleX * region.scale,
+                                line.scaleY * region.scale, 1f);
+                        context.drawText(renderer, formatted, 0, 0, line.color, line.shadow);
+                        context.getMatrices().pop();
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Nie rysuj, jesli token nie jest liczba.
+                }
+                return;
+            }
 
             List<Glyph> inside = new ArrayList<>();
             float[] cursor = {0f};
+            int[] charCursor = {0};
             line.text.accept((index, style, codePoint) -> {
                 OrderedText glyph = OrderedText.styled(codePoint, style);
-                int width = renderer.getWidth(glyph);
-                float center = line.x + (cursor[0] + width / 2f) * line.scaleX;
-                if (center >= left && center <= right && !Character.isWhitespace(codePoint)) {
+                int glyphWidth = renderer.getWidth(glyph);
+                int charLength = Character.charCount(codePoint);
+                boolean selected = charCursor[0] < range[1]
+                        && charCursor[0] + charLength > range[0];
+                float center = line.x + (cursor[0] + glyphWidth / 2f) * line.scaleX;
+                if (selected && center >= left && center <= right
+                        && !Character.isWhitespace(codePoint)) {
                     inside.add(new Glyph(cursor[0], glyph));
                 }
-                cursor[0] += width;
+                cursor[0] += glyphWidth;
+                charCursor[0] += charLength;
                 return true;
             });
-            if (inside.isEmpty()) continue;
 
             for (Glyph glyph : inside) {
                 float sourceX = line.x + glyph.offset * line.scaleX;
                 context.getMatrices().push();
                 context.getMatrices().translate(
-                        r.x * screenW + (sourceX - left) * r.scale,
-                        r.y * screenH + (line.y - top) * r.scale,
-                        0f);
-                context.getMatrices().scale(line.scaleX * r.scale, line.scaleY * r.scale, 1f);
+                        region.x * screenW + (sourceX - left) * region.scale,
+                        region.y * screenH + (line.y - top) * region.scale, 0f);
+                context.getMatrices().scale(line.scaleX * region.scale,
+                        line.scaleY * region.scale, 1f);
                 context.drawText(renderer, glyph.text, 0, 0, line.color, line.shadow);
                 context.getMatrices().pop();
             }

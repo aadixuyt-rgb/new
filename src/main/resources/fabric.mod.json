@@ -3,7 +3,7 @@
   "id": "kopiaekranu",
   "version": "1.0.0",
   "name": "Kopia Ekranu",
-  "description": "Kopiuje zaznaczony fragment ekranu na zywo.",
+  "description": "Kopiuje wycinki ekranu i wybrane komunikaty serwera.",
   "environment": "client",
   "entrypoints": { "client": ["pl.kopia.KopiaClient"] },
   "mixins": ["kopiaekranu.mixins.json"],

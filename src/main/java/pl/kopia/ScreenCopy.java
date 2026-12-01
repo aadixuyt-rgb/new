@@ -22,7 +22,7 @@ public final class ScreenCopy {
     private ScreenCopy() {}
 
     public static void capture(DrawContext context) {
-        context.draw(); // dorysuj wszystko, co jeszcze czeka w buforze
+        context.draw();
 
         Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
         int w = main.textureWidth;
@@ -41,12 +41,7 @@ public final class ScreenCopy {
     }
 
     public static void draw(DrawContext context, Region r) {
-        if (r.server) {
-            ServerMessages.draw(context, r);
-            context.draw();
-            return;
-        }
-        if (r.textOnly) {
+        if (r.serverMessageKey != null) {
             HudText.draw(context, r);
             context.draw();
             return;
@@ -61,7 +56,7 @@ public final class ScreenCopy {
         float x2 = x1 + r.srcW * r.scale * screenW;
         float y2 = y1 + r.srcH * r.scale * screenH;
 
-        // Tekstura OpenGL jest odwrocona w pionie
+        // Tekstura OpenGL jest odwrocona w pionie.
         float u1 = r.srcX;
         float u2 = r.srcX + r.srcW;
         float v1 = 1f - r.srcY;

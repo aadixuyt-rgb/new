@@ -1,8 +1,7 @@
 package pl.kopia;
 
 /**
- * Jedna kopia. Wszystkie wartosci to ulamki ekranu (0..1),
- * dzieki czemu dzialaja po zmianie rozmiaru okna.
+ * Jedna kopia. Wszystkie wartosci polozenia i rozmiaru zrodla sa ulamkami ekranu.
  */
 public class Region {
     /** Skad kopiujemy */
@@ -11,8 +10,7 @@ public class Region {
     public float x, y;
     /** Powiekszenie (1 = oryginalny rozmiar) */
     public float scale = 1f;
-    /** true = okienko z wiadomosciami z serwera */
-    public boolean server;
-    /** true = pokazuj tylko zaznaczona czesc napisu, bez tla */
-    public boolean textOnly;
+
+    /** Gdy ustawione, kopia pokazuje tylko wybrany komunikat serwera. */
+    public String serverMessageKey;
 }

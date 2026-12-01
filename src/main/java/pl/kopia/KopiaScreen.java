@@ -8,9 +8,7 @@ import net.minecraft.text.Text;
 /** Zaznaczanie, przesuwanie i powiekszanie kopii. */
 public class KopiaScreen extends Screen {
     private static final int HANDLE = 6;
-
-    /** Tryb dla nowo zaznaczanych miejsc */
-    private static boolean textOnly = true;
+    private static Region activeRegion;
 
     private boolean selecting;
     private boolean dragging;
@@ -22,34 +20,35 @@ public class KopiaScreen extends Screen {
 
     public KopiaScreen() {
         super(Text.literal("Kopia Ekranu"));
+        if (activeRegion == null && !Regions.LIST.isEmpty()) {
+            activeRegion = Regions.LIST.get(Regions.LIST.size() - 1);
+        }
+        if (activeRegion != null && !Regions.LIST.contains(activeRegion)) activeRegion = null;
+    }
+
+    public static void setActiveRegion(Region region) {
+        activeRegion = region;
     }
 
     @Override
     protected void init() {
-        if (selecting) return; // podczas zaznaczania nie ma guzikow
+        if (selecting) return;
 
-        int x = width / 2 - 198;
+        int x = width / 2 - 190;
         addDrawableChild(ButtonWidget.builder(Text.literal("Zaznacz"), b -> {
             selecting = true;
             clearAndInit();
-        }).dimensions(x, 10, 76, 20).build());
-        addDrawableChild(ButtonWidget.builder(modeLabel(), b -> {
-            textOnly = !textOnly;
-            b.setMessage(modeLabel());
-        }).dimensions(x + 80, 10, 76, 20).build());
+        }).dimensions(x, 10, 78, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Wiadomości"), b -> {
-            if (client != null) client.setScreen(new MessageListScreen(this));
-        }).dimensions(x + 160, 10, 76, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Usuń okna"), b -> {
+            if (client != null) client.setScreen(new MessageListScreen(this, activeRegion));
+        }).dimensions(x + 82, 10, 94, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Usuń wszystko"), b -> {
             Regions.LIST.clear();
+            activeRegion = null;
             Regions.save();
-        }).dimensions(x + 240, 10, 76, 20).build());
+        }).dimensions(x + 180, 10, 100, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), b -> close())
-                .dimensions(x + 320, 10, 76, 20).build());
-    }
-
-    private static Text modeLabel() {
-        return Text.literal("Tryb: " + (textOnly ? "napis" : "obraz"));
+                .dimensions(x + 284, 10, 78, 20).build());
     }
 
     @Override
@@ -67,15 +66,16 @@ public class KopiaScreen extends Screen {
         Region r = regionAt(mouseX, mouseY);
         if (r == null) return false;
 
-        if (button == 1) { // prawy przycisk usuwa
+        if (button == 1) {
             Regions.LIST.remove(r);
+            if (activeRegion == r) activeRegion = null;
             Regions.save();
         } else if (button == 0) {
+            activeRegion = r;
             grabbed = r;
             resizing = mouseX >= right(r) - HANDLE && mouseY >= bottom(r) - HANDLE;
             grabX = mouseX - r.x * width;
             grabY = mouseY - r.y * height;
-            // kliknieta kopia na wierzch
             Regions.LIST.remove(r);
             Regions.LIST.add(r);
         }
@@ -124,6 +124,7 @@ public class KopiaScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         Region r = selecting ? null : regionAt(mouseX, mouseY);
         if (r == null) return false;
+        activeRegion = r;
         r.scale = (float) clamp(r.scale * (vertical > 0 ? 1.1 : 1 / 1.1), 0.25, 10);
         Regions.save();
         return true;
@@ -134,18 +135,17 @@ public class KopiaScreen extends Screen {
         double y = Math.min(startY, endY);
         double w = Math.abs(endX - startX);
         double h = Math.abs(endY - startY);
-        if (w < 4 || h < 4) return; // przypadkowy klik
+        if (w < 4 || h < 4) return;
 
         Region r = new Region();
-        r.textOnly = textOnly;
         r.srcX = (float) (x / width);
         r.srcY = (float) (y / height);
         r.srcW = (float) (w / width);
         r.srcH = (float) (h / height);
-        // kopia pojawia sie na srodku
         r.x = 0.5f - r.srcW / 2;
         r.y = 0.5f - r.srcH / 2;
         Regions.LIST.add(r);
+        activeRegion = r;
         Regions.save();
     }
 
@@ -172,14 +172,12 @@ public class KopiaScreen extends Screen {
         return Math.max(min, Math.min(max, value));
     }
 
-    /** Bez rozmycia i przyciemnienia - trzeba widziec, co sie zaznacza. */
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // W trybie zaznaczania chowamy kopie, zeby nie zaslanialy ekranu
         if (!selecting) {
             for (Region r : Regions.LIST) {
                 ScreenCopy.draw(context, r);
@@ -187,7 +185,8 @@ public class KopiaScreen extends Screen {
                 int y1 = (int) (r.y * height);
                 int x2 = (int) right(r);
                 int y2 = (int) bottom(r);
-                context.drawBorder(x1, y1, x2 - x1, y2 - y1, 0xFFFFFFFF);
+                int border = r == activeRegion ? 0xFFFF3030 : 0xFFFFFFFF;
+                context.drawBorder(x1, y1, x2 - x1, y2 - y1, border);
                 context.fill(x2 - HANDLE, y2 - HANDLE, x2, y2, 0xFFFFFF55);
             }
         }
@@ -205,7 +204,7 @@ public class KopiaScreen extends Screen {
 
         String hint = selecting
                 ? "Przeciągnij myszką, żeby zaznaczyć miejsce"
-                : "Przeciągnij: przesuń | żółty róg lub kółko: rozmiar | prawy klik: usuń";
+                : "Kliknij kopię, by ją wybrać | przeciągnij: przesuń | żółty róg/kółko: rozmiar | prawy klik: usuń";
         context.drawCenteredTextWithShadow(textRenderer, hint, width / 2, selecting ? 10 : 36, 0xFFFFFF);
     }
 

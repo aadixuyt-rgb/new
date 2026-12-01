@@ -2,6 +2,12 @@
   "required": true,
   "package": "pl.kopia.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["DrawContextMixin", "InGameHudMixin", "ServerTextMixin", "BossBarHudAccessor"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "InGameHudMixin",
+    "DrawContextMixin",
+    "ServerPacketMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }
