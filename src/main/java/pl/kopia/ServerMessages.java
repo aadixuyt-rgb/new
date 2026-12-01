@@ -181,11 +181,11 @@ public final class ServerMessages {
     }
 
     private static String normalize(String text) {
-        int start = valueStart(text);
-        if (start > 0) {
-            return "{nick}" + NUMBER.matcher(text.substring(start)).replaceAll("#");
-        }
-        return NUMBER.matcher(text).replaceAll("#");
+        // Jeden wpis na szablon wiadomości: zmienne liczby (serca, odliczanie,
+        // czas teleportacji) nie tworzą nowych pozycji na liście. Normalizujemy
+        // również cyfry w nickach, aby zmiana wartości nigdy nie duplikowała wpisu.
+        String compact = text == null ? "" : text.trim().replaceAll("\\s+", " ");
+        return NUMBER.matcher(compact).replaceAll("#");
     }
 
     private static void save() {
