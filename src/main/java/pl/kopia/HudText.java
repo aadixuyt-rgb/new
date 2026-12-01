@@ -72,8 +72,12 @@ public final class HudText {
             int[] range = ServerMessages.selectionRange(line.key, line.plain);
             if (range == null) continue;
 
-            float lineMiddle = line.y + 4f * line.scaleY;
-            if (lineMiddle < top || lineMiddle > bottom) continue;
+            // Uwzglednij cala wysokosc linii, a nie tylko jej srodek.
+            // Test srodka potrafil przepuscic sasiednia linie, gdy kwadrat
+            // nachodzil na jej dolna/gorna krawedz.
+            float lineTop = Math.min(line.y, line.y + renderer.fontHeight * line.scaleY);
+            float lineBottom = Math.max(line.y, line.y + renderer.fontHeight * line.scaleY);
+            if (lineTop < top || lineBottom > bottom) continue;
 
             // Jesli dla tej wiadomosci zapisano liczbe, wyswietl ja jako 00.0.
             String selectedNumber = ServerMessages.selectedNumber(line.key, line.plain);
@@ -110,8 +114,11 @@ public final class HudText {
                 int charLength = Character.charCount(codePoint);
                 boolean selected = charCursor[0] < range[1]
                         && charCursor[0] + charLength > range[0];
-                float center = line.x + (cursor[0] + glyphWidth / 2f) * line.scaleX;
-                if (selected && center >= left && center <= right
+                float glyphLeft = line.x + cursor[0] * line.scaleX;
+                float glyphRight = line.x + (cursor[0] + glyphWidth) * line.scaleX;
+                float glyphMin = Math.min(glyphLeft, glyphRight);
+                float glyphMax = Math.max(glyphLeft, glyphRight);
+                if (selected && glyphMin >= left && glyphMax <= right
                         && !Character.isWhitespace(codePoint)) {
                     inside.add(new Glyph(cursor[0], glyph));
                 }
