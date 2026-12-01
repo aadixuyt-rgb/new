@@ -15,7 +15,7 @@ import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL30;
 
-/** Zapisuje obraz gry do wlasnego bufora i rysuje z niego wycinki. */
+/** Zapisuje obraz gry do wlasnego bufora i rysuje wycinki lub czysty tekst serwera. */
 public final class ScreenCopy {
     private static Framebuffer copy;
 
@@ -41,11 +41,14 @@ public final class ScreenCopy {
     }
 
     public static void draw(DrawContext context, Region r) {
-        if (r.serverMessageKey != null) {
+        // Tryb domyslny jest tekstowy: nie kopiuje item name, tracerow ani innych
+        // lokalnych elementow HUD. Rysowane sa tylko teksty potwierdzone pakietem serwera.
+        if (r.serverTextOnly) {
             HudText.draw(context, r);
             context.draw();
             return;
         }
+
         if (copy == null) return;
         context.draw();
 
