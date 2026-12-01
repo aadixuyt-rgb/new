@@ -18,6 +18,6 @@ public abstract class ServerPacketMixin {
 
     @Inject(method = "onOverlayMessage", at = @At("HEAD"))
     private void kopia$actionBar(OverlayMessageS2CPacket packet, CallbackInfo ci) {
-        ServerMessages.receive("Wiadomość na pasku akcji", packet.getMessage());
+        ServerMessages.receive("Wiadomość na pasku akcji", packet.text());
     }
 }
