@@ -59,6 +59,40 @@ public final class HudText {
         TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
         float screenW = context.getScaledWindowWidth();
         float screenH = context.getScaledWindowHeight();
+
+        // Po przypisaniu konkretnej wiadomości renderuj ją bezpośrednio w kopii.
+        // Nie wymagaj, aby oryginalny napis znajdował się w zaznaczonym obszarze
+        // ani żeby został przechwycony przez mixin DrawContext w tej samej klatce.
+        if (region.serverMessageKey != null) {
+            String sample = ServerMessages.sample(region.serverMessageKey);
+            int[] range = ServerMessages.selectionRange(region.serverMessageKey, sample);
+            if (sample != null && !sample.isBlank() && range != null) {
+                String selected = ServerMessages.selectedNumber(region.serverMessageKey, sample);
+                if (selected == null) selected = sample.substring(range[0], range[1]);
+                else {
+                    try {
+                        selected = String.format(Locale.ROOT, "%04.1f",
+                                Double.parseDouble(selected.replace(',', '.')));
+                    } catch (NumberFormatException ignored) {
+                        selected = "";
+                    }
+                }
+                if (!selected.isBlank()) {
+                    float boxW = Math.max(1f, region.srcW * screenW * region.scale);
+                    float boxH = Math.max(1f, region.srcH * screenH * region.scale);
+                    float fit = Math.min(1f, boxW / Math.max(1, renderer.getWidth(selected)));
+                    float x = region.x * screenW + (boxW - renderer.getWidth(selected) * fit) / 2f;
+                    float y = region.y * screenH + (boxH - 9f * fit) / 2f;
+                    context.getMatrices().push();
+                    context.getMatrices().translate(x, y, 0f);
+                    context.getMatrices().scale(fit, fit, 1f);
+                    context.drawText(renderer, selected, 0, 0, 0xFFFFFFFF, true);
+                    context.getMatrices().pop();
+                }
+            }
+            return;
+        }
+
         float left = region.srcX * screenW;
         float top = region.srcY * screenH;
         float right = left + region.srcW * screenW;
