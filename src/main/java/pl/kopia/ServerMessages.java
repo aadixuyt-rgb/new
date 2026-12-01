@@ -43,7 +43,7 @@ public final class ServerMessages {
                 for (SavedMessage message : saved) {
                     if (message == null || message.sample == null || message.sample.isBlank()) continue;
                     // Wczytuj wyłącznie zapamiętane podtytuły serwera; odrzuć stare overlaye i tytuły.
-                    if (!"Podtytuł".equals(message.source)) continue;
+                    if (!isSupportedSource(message.source)) continue;
                     MESSAGES.put(normalize(message.sample), message);
                 }
             }
@@ -54,7 +54,7 @@ public final class ServerMessages {
 
     /** Wywolywane tylko z mixina pakietow serwera, nie z lokalnych wywolan HUD. */
     public static void receive(String source, Text text) {
-        if (!"Podtytuł".equals(source) || text == null) return;
+        if (!isSupportedSource(source) || text == null) return;
         String plain = text.getString();
         if (plain == null || plain.isBlank()) return;
 
@@ -174,6 +174,10 @@ public final class ServerMessages {
         message.selectionStart = 0;
         message.selectionEnd = message.sample.length();
         save();
+    }
+
+    private static boolean isSupportedSource(String source) {
+        return "Podtytuł".equals(source) || "Wiadomość na pasku akcji".equals(source);
     }
 
     private static String normalize(String text) {
