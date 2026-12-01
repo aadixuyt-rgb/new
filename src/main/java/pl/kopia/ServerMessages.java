@@ -84,12 +84,28 @@ public final class ServerMessages {
         return message == null ? "Serwer" : message.source;
     }
 
+    /** Przy wierszu "nick 34.6 ❤" numery nicku nie sa liczone jako wartosci. */
+    private static Matcher valueNumbers(String text) {
+        Matcher matcher = NUMBER.matcher(text);
+        int start = valueStart(text);
+        matcher.region(start, text.length());
+        return matcher;
+    }
+
+    private static int valueStart(String text) {
+        if (text.indexOf('♥') >= 0 || text.indexOf('❤') >= 0) {
+            int space = text.indexOf(' ');
+            if (space > 0) return space + 1;
+        }
+        return 0;
+    }
+
     public static int[] selectionRange(String key, String text) {
         SavedMessage message = MESSAGES.get(key);
         if (message == null || text == null) return null;
 
         if ("NUMBER".equals(message.selectionMode)) {
-            Matcher matcher = NUMBER.matcher(text);
+            Matcher matcher = valueNumbers(text);
             int index = 0;
             while (matcher.find()) {
                 if (index++ == message.numberIndex) return new int[]{matcher.start(), matcher.end()};
@@ -108,7 +124,7 @@ public final class ServerMessages {
         SavedMessage message = MESSAGES.get(key);
         if (message == null || !"NUMBER".equals(message.selectionMode)) return null;
 
-        Matcher matcher = NUMBER.matcher(text);
+        Matcher matcher = valueNumbers(text);
         int index = 0;
         while (matcher.find()) {
             if (index++ == message.numberIndex) return matcher.group();
@@ -128,7 +144,8 @@ public final class ServerMessages {
         }
 
         // Pelny token liczbowy zapisujemy jako numer w tekscie, nie jako indeks znakow.
-        Matcher matcher = NUMBER.matcher(sample);
+        // W wierszu z sercem pomijamy tez cyfry nalezace do nicku gracza.
+        Matcher matcher = valueNumbers(sample);
         int numberIndex = 0;
         while (matcher.find()) {
             if (left <= matcher.start() && right >= matcher.end()) {
@@ -158,14 +175,11 @@ public final class ServerMessages {
     }
 
     private static String normalize(String text) {
-        String normalized = NUMBER.matcher(text).replaceAll("#");
-
-        // W wierszach typu "nick 34.6 ❤" nick jest zmienny.
-        if ((text.indexOf('♥') >= 0 || text.indexOf('❤') >= 0) && NUMBER.matcher(text).find()) {
-            int normalizedSpace = normalized.indexOf(' ');
-            if (normalizedSpace > 0) normalized = "{nick}" + normalized.substring(normalizedSpace);
+        int start = valueStart(text);
+        if (start > 0) {
+            return "{nick}" + NUMBER.matcher(text.substring(start)).replaceAll("#");
         }
-        return normalized;
+        return NUMBER.matcher(text).replaceAll("#");
     }
 
     private static void save() {
