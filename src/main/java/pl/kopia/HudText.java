@@ -65,7 +65,16 @@ public final class HudText {
         float right = left + region.srcW * screenW;
         float bottom = top + region.srcH * screenH;
 
-        for (Line line : LINES) {
+        // Ostateczne przyciecie po stronie ekranu kopii. Zapobiega temu, by
+        // cien/antyaliasing lub linia lezaca tuz nad zaznaczeniem wyszla poza
+        // prostokat kopii.
+        int clipLeft = (int) Math.floor(region.x * screenW);
+        int clipTop = (int) Math.floor(region.y * screenH);
+        int clipRight = (int) Math.ceil((region.x + region.srcW * region.scale) * screenW);
+        int clipBottom = (int) Math.ceil((region.y + region.srcH * region.scale) * screenH);
+        context.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
+        try {
+            for (Line line : LINES) {
             if (region.serverMessageKey != null
                     && !line.key.equals(region.serverMessageKey)) continue;
 
@@ -138,6 +147,9 @@ public final class HudText {
                 context.drawText(renderer, glyph.text, 0, 0, line.color, line.shadow);
                 context.getMatrices().pop();
             }
+        }
+        } finally {
+            context.disableScissor();
         }
     }
 }
