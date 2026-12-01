@@ -55,6 +55,7 @@ public class MessageListScreen extends Screen {
         addDrawableChild(ButtonWidget.builder(Text.literal("Odłącz"), b -> {
             if (targetRegion != null) {
                 targetRegion.serverMessageKey = null;
+                targetRegion.serverTextOnly = true;
                 Regions.save();
             }
             clearAndInit();
@@ -95,6 +96,7 @@ public class MessageListScreen extends Screen {
             targetRegion.scale = 0.5f;
             Regions.LIST.add(targetRegion);
         }
+        targetRegion.serverTextOnly = true;
         targetRegion.serverMessageKey = key;
         KopiaScreen.setActiveRegion(targetRegion);
         Regions.save();
