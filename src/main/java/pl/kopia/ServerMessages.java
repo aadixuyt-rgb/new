@@ -42,6 +42,8 @@ public final class ServerMessages {
             if (saved != null) {
                 for (SavedMessage message : saved) {
                     if (message == null || message.sample == null || message.sample.isBlank()) continue;
+                    // Wczytuj wyłącznie zapamiętane podtytuły serwera; odrzuć stare overlaye i tytuły.
+                    if (!"Podtytuł".equals(message.source)) continue;
                     MESSAGES.put(normalize(message.sample), message);
                 }
             }
@@ -52,7 +54,7 @@ public final class ServerMessages {
 
     /** Wywolywane tylko z mixina pakietow serwera, nie z lokalnych wywolan HUD. */
     public static void receive(String source, Text text) {
-        if (text == null) return;
+        if (!"Podtytuł".equals(source) || text == null) return;
         String plain = text.getString();
         if (plain == null || plain.isBlank()) return;
 
