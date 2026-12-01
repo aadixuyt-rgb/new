@@ -81,11 +81,13 @@ public final class HudText {
             int[] range = ServerMessages.selectionRange(line.key, line.plain);
             if (range == null) continue;
 
-            // Uwzglednij cala wysokosc linii, a nie tylko jej srodek.
-            // Test srodka potrafil przepuscic sasiednia linie, gdy kwadrat
-            // nachodzil na jej dolna/gorna krawedz.
-            float lineTop = Math.min(line.y, line.y + renderer.fontHeight * line.scaleY);
-            float lineBottom = Math.max(line.y, line.y + renderer.fontHeight * line.scaleY);
+            // Linia musi w calosci miescic sie w obszarze zrodlowym.
+            // Nie wystarczy przeciecie jej prostokata z kwadratem: wtedy
+            // sasiednia wiadomosc nad zaznaczeniem bylaby widoczna jako
+            // urwany fragment przy samej krawedzi kopii.
+            float lineHeight = renderer.fontHeight * Math.abs(line.scaleY);
+            float lineTop = line.y;
+            float lineBottom = line.y + lineHeight;
             if (lineTop < top || lineBottom > bottom) continue;
 
             // Jesli dla tej wiadomosci zapisano liczbe, wyswietl ja jako 00.0.
