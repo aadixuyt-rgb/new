@@ -30,7 +30,6 @@ public class KopiaScreen extends Screen {
     private void beginSelection() {
         selecting = true;
         ScreenCopy.freeze();
-        HudText.freeze();
         clearAndInit();
     }
 
@@ -120,7 +119,6 @@ public class KopiaScreen extends Screen {
             selecting = false;
             createRegion();
             ScreenCopy.unfreeze();
-            HudText.unfreeze();
             clearAndInit();
             return true;
         }
@@ -150,7 +148,6 @@ public class KopiaScreen extends Screen {
         if (w < 4 || h < 4) return;
 
         Region r = new Region();
-        r.serverTextOnly = true;
         r.srcX = (float) (x / width);
         r.srcY = (float) (y / height);
         r.srcW = (float) (w / width);
@@ -236,8 +233,8 @@ public class KopiaScreen extends Screen {
         }
 
         String hint = selecting
-                ? "Ekran jest zamrożony — przeciągnij, aby zaznaczyć wiadomość z paska akcji serwera"
-                : "Zaznacz wiadomość z paska akcji, przesuń ramkę lub kliknij ×, aby ją usunąć";
+                ? "Ekran jest zamrożony — przeciągnij, aby zaznaczyć fragment"
+                : "Zaznacz fragment ekranu, przesuń ramkę lub kliknij ×, aby ją usunąć";
         context.drawCenteredTextWithShadow(textRenderer, hint, width / 2, selecting ? 10 : 36, 0xFFFFFF);
     }
 
@@ -246,7 +243,6 @@ public class KopiaScreen extends Screen {
         selecting = false;
         dragging = false;
         ScreenCopy.unfreeze();
-        HudText.unfreeze();
         Regions.save();
         super.close();
     }
