@@ -5,11 +5,18 @@
   "name": "Kopia Ekranu",
   "description": "Kopiuje i powiela zaznaczone fragmenty ekranu.",
   "environment": "client",
-  "entrypoints": { "client": ["pl.kopia.KopiaClient"] },
+  "entrypoints": {
+    "client": [
+      "pl.kopia.KopiaClient"
+    ]
+  },
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "1.21.4",
     "java": ">=21",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    "kopiaekranu.mixins.json"
+  ]
 }
