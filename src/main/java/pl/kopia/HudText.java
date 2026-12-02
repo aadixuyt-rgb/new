@@ -67,19 +67,16 @@ public final class HudText {
 
     public static void stop() {
         collecting = false;
-        capturingActionBar = false;
     }
 
     public static void freeze() {
         frozen = true;
         collecting = false;
-        capturingActionBar = false;
     }
 
     public static void unfreeze() {
         frozen = false;
         collecting = false;
-        capturingActionBar = false;
     }
 
     public static void add(DrawContext context, OrderedText text, int x, int y, int color, boolean shadow) {
