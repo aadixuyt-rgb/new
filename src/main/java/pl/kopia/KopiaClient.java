@@ -16,6 +16,7 @@ public class KopiaClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Regions.load();
+        KopiaConfig.load();
         KeyBinding open = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.kopia.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "category.kopia"));
         boolean[] wasDown = {false};
