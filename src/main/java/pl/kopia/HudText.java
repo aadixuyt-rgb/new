@@ -10,7 +10,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Zbiera wyłącznie teksty, których treść pochodzi z pakietów paska akcji serwera. */
+/** Zbiera wyłącznie teksty, których treść pochodzi z podtytułów serwera. */
 public final class HudText {
     private static final List<Line> LINES = new ArrayList<>();
     private static boolean collecting;
@@ -35,7 +35,7 @@ public final class HudText {
         collecting = false;
     }
 
-    /** Zachowuje komunikaty paska akcji z chwili rozpoczecia zaznaczania. */
+    /** Zachowuje komunikaty podtytulu z chwili rozpoczecia zaznaczania. */
     public static void freeze() {
         frozen = true;
         collecting = false;
@@ -56,8 +56,8 @@ public final class HudText {
         });
 
         String value = plain.toString();
-        // ServerMessages zawiera tylko wzorce otrzymane z pakietow paska akcji.
-        // Podtytuly i lokalne napisy HUD nie przechodza przez ten filtr.
+        // ServerMessages zawiera tylko wzorce otrzymane z pakietow podtytulu.
+        // Inne komunikaty HUD nie przechodza przez ten filtr.
         String key = ServerMessages.findKey(value);
         if (key == null) return;
 
@@ -68,7 +68,7 @@ public final class HudText {
     }
 
     /**
-     * Rysuje komunikat paska akcji wewnatrz zaznaczenia:
+     * Rysuje komunikat podtytulu wewnatrz zaznaczenia:
      * pierwsza czesc (np. nick) pozostaje na swojej linii,
      * a druga czesc (np. liczby i serce) jest przenoszona nad nick.
      */
@@ -128,7 +128,7 @@ public final class HudText {
                 float lineTop = Math.min(line.y, lineY2);
                 float lineBottom = Math.max(line.y, lineY2);
 
-                // Caly komunikat z paska akcji musi byc w zaznaczonym obszarze.
+                // Caly komunikat musi byc w zaznaczonym obszarze.
                 // Nie przepuszczaj fragmentow innych, sasiednich linii.
                 if (sourceLeft < left || sourceRight > right
                         || lineTop < top || lineBottom > bottom) {
