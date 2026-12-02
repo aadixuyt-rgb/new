@@ -10,7 +10,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Zbiera wyłącznie teksty, których treść pochodzi z podtytułów serwera. */
+/** Zbiera tekst HUD-u bezpośrednio podczas rysowania, bez przechwytywania pakietów serwera. */
 public final class HudText {
     private static final List<Line> LINES = new ArrayList<>();
     private static boolean collecting;
@@ -57,7 +57,7 @@ public final class HudText {
 
         String value = plain.toString();
         // Filtr dotyczy wyłącznie wyglądu tekstu; nie zależy od pakietów ani źródła wiadomości.
-        if (!value.matches("^\\\\S+\\\\s+\\\\d+(?:[.,]\\\\d+)?\\\\s*[♥❤♡]\\\\uFE0F?$")) return;
+        if (!value.matches("^\\S+\\s+\\d+(?:[.,]\\d+)?\\s*[♥❤♡]\\uFE0F?$")) return;
 
         Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
         Vector3f pos = matrix.transformPosition(x, y, 0f, new Vector3f());
@@ -66,7 +66,7 @@ public final class HudText {
     }
 
     /**
-     * Rysuje komunikat podtytulu wewnatrz zaznaczenia:
+     * Rysuje wykryty tekst HUD-u wewnątrz zaznaczenia:
      * nick pozostaje na swojej linii,
      * a liczba i serce sa przenoszone nad nick.
      */
