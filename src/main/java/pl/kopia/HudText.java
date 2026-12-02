@@ -18,7 +18,6 @@ public final class HudText {
     private static final Pattern TARGET = Pattern.compile(
             "^\\S+\\s+\\d+(?:[.,]\\d+)?\\s*[♥❤♡](?:\\uFE0F)?$");
     private static boolean collecting;
-    private static boolean capturingActionBar;
     private static boolean frozen;
 
     private static final class Fragment {
@@ -64,19 +63,10 @@ public final class HudText {
         }
         LINES.clear();
         collecting = true;
-        capturingActionBar = false;
     }
 
     public static void stop() {
         collecting = false;
-        capturingActionBar = false;
-    }
-
-    public static void beginActionBar() {
-        capturingActionBar = collecting && !frozen;
-    }
-
-    public static void endActionBar() {
         capturingActionBar = false;
     }
 
@@ -93,7 +83,7 @@ public final class HudText {
     }
 
     public static void add(DrawContext context, OrderedText text, int x, int y, int color, boolean shadow) {
-        if (!collecting || !capturingActionBar || frozen || text == null) return;
+        if (!collecting || frozen || text == null) return;
 
         StringBuilder plainBuilder = new StringBuilder();
         text.accept((index, style, codePoint) -> {
