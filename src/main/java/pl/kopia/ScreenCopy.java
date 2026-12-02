@@ -15,15 +15,17 @@ import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL30;
 
-/** Zapisuje obraz gry do wlasnego bufora i rysuje wycinki lub czysty tekst serwera. */
+/** Przechowuje zamrozona klatke ekranu i rysuje w kopiach tylko podtytuly serwera. */
 public final class ScreenCopy {
     private static Framebuffer copy;
+    private static boolean frozen;
 
     private ScreenCopy() {}
 
     public static void capture(DrawContext context) {
-        context.draw();
+        if (frozen) return;
 
+        context.draw();
         Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
         int w = main.textureWidth;
         int h = main.textureHeight;
@@ -40,31 +42,31 @@ public final class ScreenCopy {
         main.beginWrite(false);
     }
 
-    public static void draw(DrawContext context, Region r) {
-        // Tryb domyslny jest tekstowy: nie kopiuje item name, tracerow ani innych
-        // lokalnych elementow HUD. Rysowane sa tylko teksty potwierdzone pakietem serwera.
-        if (r.serverTextOnly) {
-            HudText.draw(context, r);
-            context.draw();
-            return;
-        }
+    public static void freeze() {
+        frozen = true;
+    }
 
+    public static void unfreeze() {
+        frozen = false;
+    }
+
+    /** Wyswietla nieruchomy zrzut calego ekranu podczas zaznaczania obszaru. */
+    public static void drawFrozen(DrawContext context) {
         if (copy == null) return;
-        context.draw();
-
         float screenW = context.getScaledWindowWidth();
         float screenH = context.getScaledWindowHeight();
-        float x1 = r.x * screenW;
-        float y1 = r.y * screenH;
-        float x2 = x1 + r.srcW * r.scale * screenW;
-        float y2 = y1 + r.srcH * r.scale * screenH;
+        drawTexture(context, 0f, 0f, screenW, screenH, 0f, 1f, 1f, 0f);
+    }
 
-        // Tekstura OpenGL jest odwrocona w pionie.
-        float u1 = r.srcX;
-        float u2 = r.srcX + r.srcW;
-        float v1 = 1f - r.srcY;
-        float v2 = 1f - (r.srcY + r.srcH);
+    public static void draw(DrawContext context, Region region) {
+        // Nie ma trybu kopiowania obrazu: ramki pokazuja wylacznie podtytuly serwera.
+        HudText.draw(context, region);
+        context.draw();
+    }
 
+    private static void drawTexture(DrawContext context, float x1, float y1, float x2, float y2,
+                                    float u1, float v1, float u2, float v2) {
+        context.draw();
         RenderSystem.disableDepthTest();
         RenderSystem.disableBlend();
         RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX);
