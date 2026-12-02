@@ -11,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** Wiadomosci zapisywane sa tylko wtedy, gdy przyszly w pakiecie podtytulu serwera. */
+/** Wiadomosci z paska akcji pochodzace z pakietow serwera. */
 public final class ServerMessages {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir()
             .resolve("kopiaekranu_serwer.json");
@@ -39,6 +39,8 @@ public final class ServerMessages {
             if (saved != null) {
                 for (SavedMessage message : saved) {
                     if (message == null || message.sample == null || message.sample.isBlank()) continue;
+                    // Nie wczytuj historycznych podtytulow — celem jest pasek akcji,
+                    // na ktorym serwer wyswietla nick, wartosc i serce.
                     if (!isSupportedSource(message.source)) continue;
                     MESSAGES.put(normalize(message.sample), message);
                 }
@@ -48,7 +50,7 @@ public final class ServerMessages {
         }
     }
 
-    /** Wywolywane tylko dla pakietow podtytulu, nigdy dla paska akcji. */
+    /** Wywolywane tylko dla pakietow paska akcji. */
     public static void receive(String source, Text text) {
         if (!isSupportedSource(source) || text == null) return;
         String plain = text.getString();
@@ -69,7 +71,7 @@ public final class ServerMessages {
     }
 
     private static boolean isSupportedSource(String source) {
-        return "Podtytuł".equals(source);
+        return "Wiadomość na pasku akcji".equals(source);
     }
 
     private static String normalize(String text) {
