@@ -1,7 +1,7 @@
 package pl.kopia;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.Event;
@@ -49,10 +49,7 @@ public class KopiaClient implements ClientModInitializer {
         });
 
         HudRenderCallback.EVENT.register((context, tickCounter) -> {
-            MinecraftClient client = MinecraftClient.getInstance();
-            if (client.currentScreen instanceof KopiaScreen
-                    || client.currentScreen instanceof MessageListScreen
-                    || client.currentScreen instanceof MessageEditorScreen) return;
+            if (MinecraftClient.getInstance().currentScreen instanceof KopiaScreen) return;
 
             for (Region region : Regions.LIST) {
                 ScreenCopy.draw(context, region);
