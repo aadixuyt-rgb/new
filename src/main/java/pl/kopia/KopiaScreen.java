@@ -48,6 +48,11 @@ public class KopiaScreen extends Screen {
         }).dimensions(x + 84, 10, 104, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), b -> close())
                 .dimensions(x + 194, 10, 78, 20).build());
+        addDrawableChild(ButtonWidget.builder(numberToggleLabel(), b -> {
+            KopiaConfig.moveNumberAbove = !KopiaConfig.moveNumberAbove;
+            KopiaConfig.save();
+            clearAndInit();
+        }).dimensions(width / 2 - 95, 36, 190, 20).build());
     }
 
     @Override
@@ -197,6 +202,10 @@ public class KopiaScreen extends Screen {
         return Math.max(min, Math.min(max, value));
     }
 
+    private static Text numberToggleLabel() {
+        return Text.literal("Liczba nad nickiem: " + (KopiaConfig.moveNumberAbove ? "ON" : "OFF"));
+    }
+
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
     }
@@ -237,7 +246,7 @@ public class KopiaScreen extends Screen {
         String hint = selecting
                 ? "Ekran jest zamrożony — przeciągnij, aby zaznaczyć fragment"
                 : "Zaznacz fragment ekranu, przesuń ramkę lub kliknij ×, aby ją usunąć";
-        context.drawCenteredTextWithShadow(textRenderer, hint, width / 2, selecting ? 10 : 36, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, hint, width / 2, selecting ? 10 : 64, 0xFFFFFF);
     }
 
     @Override
