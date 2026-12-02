@@ -90,6 +90,7 @@ public final class HudText {
                     valueStart++;
                 }
             }
+            final int suffixStart = valueStart;
 
             List<Glyph> nameGlyphs = new ArrayList<>();
             List<Glyph> valueGlyphs = new ArrayList<>();
@@ -103,7 +104,7 @@ public final class HudText {
 
                 if (separator < 0 || charCursor[0] < separator) {
                     nameGlyphs.add(new Glyph(cursor[0], glyph));
-                } else if (charCursor[0] >= valueStart) {
+                } else if (charCursor[0] >= suffixStart) {
                     // Zachowaj spacje wewnatrz koncowki, ale pomin separator nick/wartosc.
                     valueGlyphs.add(new Glyph(cursor[0], glyph));
                 }
