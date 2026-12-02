@@ -34,6 +34,7 @@ public class KopiaClient implements ClientModInitializer {
         Identifier early = Identifier.of("kopiaekranu", "early");
         HudRenderCallback.EVENT.addPhaseOrdering(early, Event.DEFAULT_PHASE);
         HudRenderCallback.EVENT.register(early, (context, tickCounter) -> {
+            HudText.stop();
             boolean editing = MinecraftClient.getInstance().currentScreen instanceof KopiaScreen;
             if (editing || !Regions.LIST.isEmpty()) ScreenCopy.capture(context);
         });
