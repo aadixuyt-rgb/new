@@ -236,8 +236,8 @@ public class KopiaScreen extends Screen {
         }
 
         String hint = selecting
-                ? "Ekran jest zamrożony — przeciągnij, aby zaznaczyć podtytuł"
-                : "Zaznacz podtytuł, przeciągnij ramkę lub użyj krzyżyka, aby ją usunąć";
+                ? "Ekran jest zamrożony — przeciągnij, aby zaznaczyć wiadomość z paska akcji serwera"
+                : "Zaznacz wiadomość z paska akcji, przesuń ramkę lub kliknij ×, aby ją usunąć";
         context.drawCenteredTextWithShadow(textRenderer, hint, width / 2, selecting ? 10 : 36, 0xFFFFFF);
     }
 
