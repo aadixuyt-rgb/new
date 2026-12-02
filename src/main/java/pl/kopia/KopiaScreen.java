@@ -8,6 +8,7 @@ import net.minecraft.text.Text;
 /** Zaznaczanie, przesuwanie i powiekszanie kopii. */
 public class KopiaScreen extends Screen {
     private static final int HANDLE = 6;
+    private static final int REMOVE_BUTTON = 7;
     private static Region activeRegion;
 
     private boolean selecting;
@@ -26,40 +27,27 @@ public class KopiaScreen extends Screen {
         if (activeRegion != null && !Regions.LIST.contains(activeRegion)) activeRegion = null;
     }
 
-    public static void setActiveRegion(Region region) {
-        activeRegion = region;
-    }
-
-    private Text modeLabel() {
-        return Text.literal("Tryb: " + (activeRegion == null || activeRegion.serverTextOnly
-                ? "serwer" : "obraz"));
+    private void beginSelection() {
+        selecting = true;
+        ScreenCopy.freeze();
+        HudText.freeze();
+        clearAndInit();
     }
 
     @Override
     protected void init() {
         if (selecting) return;
 
-        int x = width / 2 - 230;
-        addDrawableChild(ButtonWidget.builder(Text.literal("Zaznacz"), b -> {
-            selecting = true;
-            clearAndInit();
-        }).dimensions(x, 10, 78, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("Wiadomości"), b -> {
-            if (client != null) client.setScreen(new MessageListScreen(this, activeRegion));
-        }).dimensions(x + 82, 10, 94, 20).build());
-        addDrawableChild(ButtonWidget.builder(modeLabel(), b -> {
-            if (activeRegion == null) return;
-            activeRegion.serverTextOnly = !activeRegion.serverTextOnly;
-            b.setMessage(modeLabel());
-            Regions.save();
-        }).dimensions(x + 180, 10, 92, 20).build());
+        int x = width / 2 - 132;
+        addDrawableChild(ButtonWidget.builder(Text.literal("Zaznacz"), b -> beginSelection())
+                .dimensions(x, 10, 78, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Usuń wszystko"), b -> {
             Regions.LIST.clear();
             activeRegion = null;
             Regions.save();
-        }).dimensions(x + 276, 10, 100, 20).build());
+        }).dimensions(x + 84, 10, 104, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("Gotowe"), b -> close())
-                .dimensions(x + 380, 10, 78, 20).build());
+                .dimensions(x + 194, 10, 78, 20).build());
     }
 
     @Override
@@ -74,14 +62,23 @@ public class KopiaScreen extends Screen {
         }
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
 
+        if (button == 0) {
+            Region remove = removeButtonAt(mouseX, mouseY);
+            if (remove != null) {
+                Regions.LIST.remove(remove);
+                if (activeRegion == remove) {
+                    activeRegion = Regions.LIST.isEmpty()
+                            ? null : Regions.LIST.get(Regions.LIST.size() - 1);
+                }
+                Regions.save();
+                return true;
+            }
+        }
+
         Region r = regionAt(mouseX, mouseY);
         if (r == null) return false;
 
-        if (button == 1) {
-            Regions.LIST.remove(r);
-            if (activeRegion == r) activeRegion = null;
-            Regions.save();
-        } else if (button == 0) {
+        if (button == 0) {
             activeRegion = r;
             grabbed = r;
             resizing = mouseX >= right(r) - HANDLE && mouseY >= bottom(r) - HANDLE;
@@ -117,9 +114,13 @@ public class KopiaScreen extends Screen {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (dragging && button == 0) {
+            endX = clamp(mouseX, 0, width);
+            endY = clamp(mouseY, 0, height);
             dragging = false;
             selecting = false;
             createRegion();
+            ScreenCopy.unfreeze();
+            HudText.unfreeze();
             clearAndInit();
             return true;
         }
@@ -149,7 +150,7 @@ public class KopiaScreen extends Screen {
         if (w < 4 || h < 4) return;
 
         Region r = new Region();
-        r.serverTextOnly = true; // Nowa kopia z zalozenia nie pokazuje lokalnego HUD.
+        r.serverTextOnly = true;
         r.srcX = (float) (x / width);
         r.srcY = (float) (y / height);
         r.srcW = (float) (w / width);
@@ -167,6 +168,19 @@ public class KopiaScreen extends Screen {
 
     private double bottom(Region r) {
         return (r.y + r.srcH * r.scale) * height;
+    }
+
+    private Region removeButtonAt(double mouseX, double mouseY) {
+        for (int i = Regions.LIST.size() - 1; i >= 0; i--) {
+            Region r = Regions.LIST.get(i);
+            double centerX = right(r);
+            double centerY = r.y * height;
+            if (mouseX >= centerX - REMOVE_BUTTON && mouseX <= centerX + REMOVE_BUTTON
+                    && mouseY >= centerY - REMOVE_BUTTON && mouseY <= centerY + REMOVE_BUTTON) {
+                return r;
+            }
+        }
+        return null;
     }
 
     private Region regionAt(double mouseX, double mouseY) {
@@ -190,7 +204,9 @@ public class KopiaScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        if (!selecting) {
+        if (selecting) {
+            ScreenCopy.drawFrozen(context);
+        } else {
             for (Region r : Regions.LIST) {
                 ScreenCopy.draw(context, r);
                 int x1 = (int) (r.x * width);
@@ -200,6 +216,11 @@ public class KopiaScreen extends Screen {
                 int border = r == activeRegion ? 0xFFFF3030 : 0xFFFFFFFF;
                 context.drawBorder(x1, y1, x2 - x1, y2 - y1, border);
                 context.fill(x2 - HANDLE, y2 - HANDLE, x2, y2, 0xFFFFFF55);
+
+                // Krzyzyk usuwania znajduje sie przy gornej krawedzi kazdej ramki.
+                context.fill(x2 - REMOVE_BUTTON, y1 - REMOVE_BUTTON,
+                        x2 + REMOVE_BUTTON, y1 + REMOVE_BUTTON, 0xFFE53935);
+                context.drawText(textRenderer, "×", x2 - 4, y1 - 6, 0xFFFFFFFF, true);
             }
         }
 
@@ -215,13 +236,17 @@ public class KopiaScreen extends Screen {
         }
 
         String hint = selecting
-                ? "Przeciągnij myszką, żeby zaznaczyć miejsce"
-                : "Nowe kopie pokazują tekst serwera | przełącz tryb, by kopiować obraz HUD";
+                ? "Ekran jest zamrożony — przeciągnij, aby zaznaczyć podtytuł"
+                : "Zaznacz podtytuł, przeciągnij ramkę lub użyj krzyżyka, aby ją usunąć";
         context.drawCenteredTextWithShadow(textRenderer, hint, width / 2, selecting ? 10 : 36, 0xFFFFFF);
     }
 
     @Override
     public void close() {
+        selecting = false;
+        dragging = false;
+        ScreenCopy.unfreeze();
+        HudText.unfreeze();
         Regions.save();
         super.close();
     }
