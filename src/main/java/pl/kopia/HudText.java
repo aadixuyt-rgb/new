@@ -208,6 +208,12 @@ public final class HudText {
                     continue;
                 }
 
+                if (!KopiaConfig.moveNumberAbove) {
+                    drawGlyphs(context, renderer, collectAllGlyphs(line.parts, renderer),
+                            destinationX, destinationY, 0f, scaleX, scaleY);
+                    continue;
+                }
+
                 List<Glyph> nickGlyphs = new ArrayList<>();
                 List<Glyph> valueGlyphs = new ArrayList<>();
 
@@ -251,6 +257,22 @@ public final class HudText {
         } finally {
             context.disableScissor();
         }
+    }
+
+    private static List<Glyph> collectAllGlyphs(List<Part> parts, TextRenderer renderer) {
+        List<Glyph> glyphs = new ArrayList<>();
+        for (Part part : parts) {
+            Fragment fragment = part.fragment();
+            float[] cursor = {0f};
+            fragment.text.accept((index, style, codePoint) -> {
+                OrderedText glyph = OrderedText.styled(codePoint, style);
+                glyphs.add(new Glyph(part.offset() + cursor[0], glyph,
+                        fragment.color, fragment.shadow));
+                cursor[0] += renderer.getWidth(glyph);
+                return true;
+            });
+        }
+        return glyphs;
     }
 
     private static float safeScale(float scale) {
