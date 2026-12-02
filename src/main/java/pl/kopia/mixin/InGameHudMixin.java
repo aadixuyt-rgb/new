@@ -15,4 +15,20 @@ public abstract class InGameHudMixin {
     private void kopia$startReading(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
         HudText.start();
     }
+
+    @Inject(
+            method = "renderOverlayMessage(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
+            at = @At("HEAD")
+    )
+    private void kopia$beginActionBar(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        HudText.beginActionBar();
+    }
+
+    @Inject(
+            method = "renderOverlayMessage(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
+            at = @At("RETURN")
+    )
+    private void kopia$endActionBar(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        HudText.endActionBar();
+    }
 }
