@@ -18,6 +18,7 @@ public final class HudText {
     private static final Pattern TARGET = Pattern.compile(
             "^\\S+\\s+\\d+(?:[.,]\\d+)?\\s*[♥❤♡](?:\\uFE0F)?$");
     private static boolean collecting;
+    private static boolean capturingActionBar;
     private static boolean frozen;
 
     private static final class Fragment {
@@ -63,24 +64,36 @@ public final class HudText {
         }
         LINES.clear();
         collecting = true;
+        capturingActionBar = false;
     }
 
     public static void stop() {
         collecting = false;
+        capturingActionBar = false;
+    }
+
+    public static void beginActionBar() {
+        capturingActionBar = collecting && !frozen;
+    }
+
+    public static void endActionBar() {
+        capturingActionBar = false;
     }
 
     public static void freeze() {
         frozen = true;
         collecting = false;
+        capturingActionBar = false;
     }
 
     public static void unfreeze() {
         frozen = false;
         collecting = false;
+        capturingActionBar = false;
     }
 
     public static void add(DrawContext context, OrderedText text, int x, int y, int color, boolean shadow) {
-        if (!collecting || frozen || text == null) return;
+        if (!collecting || !capturingActionBar || frozen || text == null) return;
 
         StringBuilder plainBuilder = new StringBuilder();
         text.accept((index, style, codePoint) -> {
@@ -190,11 +203,11 @@ public final class HudText {
         try {
             for (CapturedLine captured : LINES) {
                 BuiltLine line = build(captured);
-                if (!TARGET.matcher(line.plain).matches()) continue;
+                boolean moveNumber = KopiaConfig.moveNumberAbove
+                        && TARGET.matcher(line.plain).matches();
 
-                int separator = firstWhitespace(line.plain);
-                if (separator < 0) continue;
-                int valueStart = separator;
+                int separator = moveNumber ? firstWhitespace(line.plain) : -1;
+                int valueStart = Math.max(0, separator);
                 while (valueStart < line.plain.length()
                         && Character.isWhitespace(line.plain.charAt(valueStart))) {
                     valueStart++;
@@ -215,7 +228,7 @@ public final class HudText {
                 float scaleX = line.scaleX * region.scale;
                 float scaleY = line.scaleY * region.scale;
 
-                if (!KopiaConfig.moveNumberAbove) {
+                if (!moveNumber) {
                     drawGlyphs(context, renderer, collectAllGlyphs(line.parts, renderer),
                             destinationX, destinationY, 0f, scaleX, scaleY);
                     continue;
