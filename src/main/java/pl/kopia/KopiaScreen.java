@@ -30,6 +30,7 @@ public class KopiaScreen extends Screen {
     private void beginSelection() {
         selecting = true;
         ScreenCopy.freeze();
+        HudText.freeze();
         clearAndInit();
     }
 
@@ -119,6 +120,8 @@ public class KopiaScreen extends Screen {
             selecting = false;
             createRegion();
             ScreenCopy.unfreeze();
+        HudText.unfreeze();
+            HudText.unfreeze();
             clearAndInit();
             return true;
         }
