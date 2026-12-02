@@ -10,13 +10,4 @@ public class Region {
     public float x, y;
     /** Powiekszenie (1 = oryginalny rozmiar) */
     public float scale = 1f;
-
-    /**
-     * Domyslnie pokazuj w kopii tylko zarejestrowane teksty z pakietow serwera.
-     * Obraz HUD jest dostepny tylko po recznym przelaczeniu trybu.
-     */
-    public boolean serverTextOnly = true;
-
-    /** Gdy ustawione, kopia pokazuje tylko wybrany komunikat serwera. */
-    public String serverMessageKey;
 }
