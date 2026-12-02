@@ -8,17 +8,51 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 
-/** Zbiera tekst HUD-u bezpośrednio podczas rysowania, bez przechwytywania pakietów serwera. */
+/** Zbiera tekst HUD-u podczas rysowania, bez nasłuchiwania pakietów serwera. */
 public final class HudText {
-    private static final List<Line> LINES = new ArrayList<>();
+    private static final List<CapturedLine> LINES = new ArrayList<>();
+    private static final Pattern TARGET = Pattern.compile(
+            "^\\S+\\s+\\d+(?:[.,]\\d+)?\\s*[♥❤♡](?:\\uFE0F)?$");
     private static boolean collecting;
     private static boolean frozen;
 
-    private record Line(String plain, float x, float y, float scaleX, float scaleY,
-                        int color, boolean shadow, OrderedText text) {}
-    private record Glyph(float offset, OrderedText text) {}
+    private static final class Fragment {
+        final String plain;
+        final float x, y, scaleX, scaleY, width;
+        final int color;
+        final boolean shadow;
+        final OrderedText text;
+
+        Fragment(String plain, float x, float y, float scaleX, float scaleY,
+                 float width, int color, boolean shadow, OrderedText text) {
+            this.plain = plain;
+            this.x = x;
+            this.y = y;
+            this.scaleX = scaleX;
+            this.scaleY = scaleY;
+            this.width = width;
+            this.color = color;
+            this.shadow = shadow;
+            this.text = text;
+        }
+
+        float right() {
+            return x + width * Math.abs(scaleX);
+        }
+    }
+
+    private static final class CapturedLine {
+        final List<Fragment> fragments = new ArrayList<>();
+    }
+
+    private record Part(Fragment fragment, int charStart, float offset) {}
+    private record Glyph(float offset, OrderedText text, int color, boolean shadow) {}
+    private record BuiltLine(String plain, List<Part> parts, float left, float right,
+                             float y, float scaleX, float scaleY) {}
 
     private HudText() {}
 
@@ -35,7 +69,6 @@ public final class HudText {
         collecting = false;
     }
 
-    /** Zachowuje odczytany tekst HUD-u z chwili rozpoczęcia zaznaczania. */
     public static void freeze() {
         frozen = true;
         collecting = false;
@@ -49,36 +82,104 @@ public final class HudText {
     public static void add(DrawContext context, OrderedText text, int x, int y, int color, boolean shadow) {
         if (!collecting || frozen || text == null) return;
 
-        StringBuilder plain = new StringBuilder();
+        StringBuilder plainBuilder = new StringBuilder();
         text.accept((index, style, codePoint) -> {
-            plain.appendCodePoint(codePoint);
+            plainBuilder.appendCodePoint(codePoint);
             return true;
         });
+        String plain = plainBuilder.toString();
+        if (plain.isBlank()) return;
 
-        String value = plain.toString();
-        // Filtr dotyczy wyłącznie wyglądu tekstu; nie zależy od pakietów ani źródła wiadomości.
-        if (!value.matches("^\\S+\\s+\\d+(?:[.,]\\d+)?\\s*[♥❤♡]\\uFE0F?$")) return;
-
+        TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
         Matrix4f matrix = context.getMatrices().peek().getPositionMatrix();
         Vector3f pos = matrix.transformPosition(x, y, 0f, new Vector3f());
-        LINES.add(new Line(value, pos.x, pos.y, matrix.m00(), matrix.m11(),
-                color, shadow, text));
+        float scaleX = matrix.m00();
+        float scaleY = matrix.m11();
+        float width = renderer.getWidth(text);
+        Fragment fragment = new Fragment(plain, pos.x, pos.y, scaleX, scaleY,
+                width, color, shadow, text);
+
+        // Ten sam wiersz może być rysowany kilkoma osobnymi fragmentami tekstu
+        // (np. biały nick, odstęp i czerwone "25♥").
+        for (CapturedLine line : LINES) {
+            if (canJoin(line, fragment)) {
+                for (Fragment existing : line.fragments) {
+                    if (existing.plain.equals(fragment.plain)
+                            && Math.abs(existing.x - fragment.x) < 0.5f
+                            && Math.abs(existing.y - fragment.y) < 0.5f) {
+                        return;
+                    }
+                }
+                line.fragments.add(fragment);
+                return;
+            }
+        }
+
+        CapturedLine line = new CapturedLine();
+        line.fragments.add(fragment);
+        LINES.add(line);
     }
 
-    /**
-     * Rysuje wykryty tekst HUD-u wewnątrz zaznaczenia:
-     * nick pozostaje na swojej linii,
-     * a liczba i serce sa przenoszone nad nick.
-     */
+    private static boolean canJoin(CapturedLine line, Fragment fragment) {
+        float left = Float.MAX_VALUE;
+        float right = -Float.MAX_VALUE;
+        Fragment first = line.fragments.get(0);
+        if (Math.abs(first.y - fragment.y) > 2.0f
+                || Math.abs(first.scaleX - fragment.scaleX) > 0.02f
+                || Math.abs(first.scaleY - fragment.scaleY) > 0.02f) {
+            return false;
+        }
+        for (Fragment part : line.fragments) {
+            left = Math.min(left, part.x);
+            right = Math.max(right, part.right());
+        }
+
+        float gap = fragment.x > right ? fragment.x - right
+                : left > fragment.right() ? left - fragment.right() : 0f;
+        return gap <= 12.0f;
+    }
+
+    private static BuiltLine build(CapturedLine line) {
+        TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
+        List<Fragment> sorted = new ArrayList<>(line.fragments);
+        sorted.sort(Comparator.comparingDouble(part -> part.x));
+
+        float left = sorted.stream().map(part -> part.x).min(Float::compare).orElse(0f);
+        float right = sorted.stream().map(Fragment::right).max(Float::compare).orElse(left);
+        Fragment first = sorted.get(0);
+        StringBuilder plain = new StringBuilder();
+        List<Part> parts = new ArrayList<>();
+        Fragment previous = null;
+
+        for (Fragment fragment : sorted) {
+            if (previous != null) {
+                float gap = fragment.x - previous.right();
+                boolean hasSpace = Character.isWhitespace(
+                        previous.plain.charAt(previous.plain.length() - 1))
+                        || Character.isWhitespace(fragment.plain.charAt(0));
+                if (gap > 2.0f && !hasSpace) plain.append(' ');
+            }
+
+            int charStart = plain.length();
+            float offset = (fragment.x - left) / safeScale(fragment.scaleX);
+            parts.add(new Part(fragment, charStart, offset));
+            plain.append(fragment.plain);
+            previous = fragment;
+        }
+
+        return new BuiltLine(plain.toString(), parts, left, right, first.y,
+                first.scaleX, first.scaleY);
+    }
+
     public static void draw(DrawContext context, Region region) {
         TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
         float screenW = context.getScaledWindowWidth();
         float screenH = context.getScaledWindowHeight();
 
-        float left = region.srcX * screenW;
-        float top = region.srcY * screenH;
-        float right = left + region.srcW * screenW;
-        float bottom = top + region.srcH * screenH;
+        float selectionLeft = region.srcX * screenW;
+        float selectionTop = region.srcY * screenH;
+        float selectionRight = selectionLeft + region.srcW * screenW;
+        float selectionBottom = selectionTop + region.srcH * screenH;
 
         int clipLeft = (int) Math.floor(region.x * screenW);
         int clipTop = (int) Math.floor(region.y * screenH);
@@ -87,70 +188,73 @@ public final class HudText {
 
         context.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
         try {
-            for (Line line : LINES) {
+            for (CapturedLine captured : LINES) {
+                BuiltLine line = build(captured);
+                if (!TARGET.matcher(line.plain).matches()) continue;
+
                 int separator = firstWhitespace(line.plain);
-                int suffixStart = separator;
-                if (suffixStart >= 0) {
-                    while (suffixStart < line.plain.length()
-                            && Character.isWhitespace(line.plain.charAt(suffixStart))) {
-                        suffixStart++;
-                    }
+                if (separator < 0) continue;
+                int valueStart = separator;
+                while (valueStart < line.plain.length()
+                        && Character.isWhitespace(line.plain.charAt(valueStart))) {
+                    valueStart++;
                 }
-                final int valueStart = suffixStart;
 
-                List<Glyph> nameGlyphs = new ArrayList<>();
-                List<Glyph> valueGlyphs = new ArrayList<>();
-                float[] cursor = {0f};
-                int[] charCursor = {0};
-
-                line.text.accept((index, style, codePoint) -> {
-                    OrderedText glyph = OrderedText.styled(codePoint, style);
-                    int glyphWidth = renderer.getWidth(glyph);
-                    int charLength = Character.charCount(codePoint);
-
-                    if (separator < 0 || charCursor[0] < separator) {
-                        nameGlyphs.add(new Glyph(cursor[0], glyph));
-                    } else if (charCursor[0] >= valueStart) {
-                        valueGlyphs.add(new Glyph(cursor[0], glyph));
-                    }
-
-                    cursor[0] += glyphWidth;
-                    charCursor[0] += charLength;
-                    return true;
-                });
-
-                float sourceX2 = line.x + cursor[0] * line.scaleX;
-                float sourceLeft = Math.min(line.x, sourceX2);
-                float sourceRight = Math.max(line.x, sourceX2);
-                float lineY2 = line.y + renderer.fontHeight * line.scaleY;
-                float lineTop = Math.min(line.y, lineY2);
-                float lineBottom = Math.max(line.y, lineY2);
-
-                // Caly komunikat musi byc w zaznaczonym obszarze.
-                // Nie przepuszczaj fragmentow innych, sasiednich linii.
-                if (sourceLeft < left || sourceRight > right
-                        || lineTop < top || lineBottom > bottom) {
+                float lineBottom = line.y + renderer.fontHeight * Math.abs(line.scaleY);
+                float lineTop = Math.min(line.y, lineBottom);
+                lineBottom = Math.max(line.y, lineBottom);
+                if (line.left < selectionLeft || line.right > selectionRight
+                        || lineTop < selectionTop || lineBottom > selectionBottom) {
                     continue;
                 }
 
-                float destinationX = region.x * screenW + (line.x - left) * region.scale;
-                float destinationY = region.y * screenH + (line.y - top) * region.scale;
+                List<Glyph> nickGlyphs = new ArrayList<>();
+                List<Glyph> valueGlyphs = new ArrayList<>();
+
+                for (Part part : line.parts) {
+                    Fragment fragment = part.fragment();
+                    float[] cursor = {0f};
+                    int[] charCursor = {part.charStart()};
+
+                    fragment.text.accept((index, style, codePoint) -> {
+                        OrderedText glyph = OrderedText.styled(codePoint, style);
+                        float glyphOffset = part.offset() + cursor[0];
+                        Glyph value = new Glyph(glyphOffset, glyph, fragment.color, fragment.shadow);
+                        if (charCursor[0] < separator) {
+                            nickGlyphs.add(value);
+                        } else if (charCursor[0] >= valueStart) {
+                            valueGlyphs.add(value);
+                        }
+                        cursor[0] += renderer.getWidth(glyph);
+                        charCursor[0] += Character.charCount(codePoint);
+                        return true;
+                    });
+                }
+
+                float destinationX = region.x * screenW
+                        + (line.left - selectionLeft) * region.scale;
+                float destinationY = region.y * screenH
+                        + (line.y - selectionTop) * region.scale;
                 float scaleX = line.scaleX * region.scale;
                 float scaleY = line.scaleY * region.scale;
 
-                drawGlyphs(context, renderer, nameGlyphs, destinationX, destinationY,
-                        0f, scaleX, scaleY, line.color, line.shadow);
+                drawGlyphs(context, renderer, nickGlyphs, destinationX, destinationY,
+                        0f, scaleX, scaleY);
 
                 if (!valueGlyphs.isEmpty()) {
-                    float valueAnchor = valueGlyphs.get(0).offset;
+                    float valueAnchor = valueGlyphs.get(0).offset();
                     float valueY = destinationY - renderer.fontHeight * Math.abs(scaleY);
                     drawGlyphs(context, renderer, valueGlyphs, destinationX, valueY,
-                            valueAnchor, scaleX, scaleY, line.color, line.shadow);
+                            valueAnchor, scaleX, scaleY);
                 }
             }
         } finally {
             context.disableScissor();
         }
+    }
+
+    private static float safeScale(float scale) {
+        return Math.abs(scale) < 0.0001f ? 1f : scale;
     }
 
     private static int firstWhitespace(String value) {
@@ -162,14 +266,14 @@ public final class HudText {
 
     private static void drawGlyphs(DrawContext context, TextRenderer renderer, List<Glyph> glyphs,
                                    float destinationX, float destinationY, float anchor,
-                                   float scaleX, float scaleY, int color, boolean shadow) {
+                                   float scaleX, float scaleY) {
         for (Glyph glyph : glyphs) {
             context.getMatrices().push();
             context.getMatrices().translate(
-                    destinationX + (glyph.offset - anchor) * scaleX,
+                    destinationX + (glyph.offset() - anchor) * scaleX,
                     destinationY, 0f);
             context.getMatrices().scale(scaleX, scaleY, 1f);
-            context.drawText(renderer, glyph.text, 0, 0, color, shadow);
+            context.drawText(renderer, glyph.text(), 0, 0, glyph.color(), glyph.shadow());
             context.getMatrices().pop();
         }
     }
