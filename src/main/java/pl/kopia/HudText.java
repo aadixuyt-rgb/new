@@ -208,6 +208,13 @@ public final class HudText {
                     continue;
                 }
 
+                float destinationX = region.x * screenW
+                        + (line.left - selectionLeft) * region.scale;
+                float destinationY = region.y * screenH
+                        + (line.y - selectionTop) * region.scale;
+                float scaleX = line.scaleX * region.scale;
+                float scaleY = line.scaleY * region.scale;
+
                 if (!KopiaConfig.moveNumberAbove) {
                     drawGlyphs(context, renderer, collectAllGlyphs(line.parts, renderer),
                             destinationX, destinationY, 0f, scaleX, scaleY);
@@ -236,13 +243,6 @@ public final class HudText {
                         return true;
                     });
                 }
-
-                float destinationX = region.x * screenW
-                        + (line.left - selectionLeft) * region.scale;
-                float destinationY = region.y * screenH
-                        + (line.y - selectionTop) * region.scale;
-                float scaleX = line.scaleX * region.scale;
-                float scaleY = line.scaleY * region.scale;
 
                 drawGlyphs(context, renderer, nickGlyphs, destinationX, destinationY,
                         0f, scaleX, scaleY);
