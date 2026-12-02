@@ -212,6 +212,7 @@ public final class HudText {
                         && Character.isWhitespace(line.plain.charAt(valueStart))) {
                     valueStart++;
                 }
+                final int finalValueStart = valueStart;
 
                 float lineBottom = line.y + renderer.fontHeight * Math.abs(line.scaleY);
                 float lineTop = Math.min(line.y, lineBottom);
@@ -248,7 +249,7 @@ public final class HudText {
                         Glyph value = new Glyph(glyphOffset, glyph, fragment.color, fragment.shadow);
                         if (charCursor[0] < separator) {
                             nickGlyphs.add(value);
-                        } else if (charCursor[0] >= valueStart) {
+                        } else if (charCursor[0] >= finalValueStart) {
                             valueGlyphs.add(value);
                         }
                         cursor[0] += renderer.getWidth(glyph);
