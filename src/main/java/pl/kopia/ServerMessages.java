@@ -16,6 +16,8 @@ public final class ServerMessages {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir()
             .resolve("kopiaekranu_serwer.json");
     private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)?");
+    // Akceptuj wyłącznie status gracza: nick, wartość liczbowa i symbol serca.
+    private static final Pattern PLAYER_STATUS = Pattern.compile("^\\S+\\s+\\d+(?:[.,]\\d+)?\\s*[♥❤♡]\\uFE0F?$");
     private static final Map<String, SavedMessage> MESSAGES = new LinkedHashMap<>();
 
     /** Zachowuje zgodnosc ze starym plikiem konfiguracyjnym. */
@@ -39,9 +41,8 @@ public final class ServerMessages {
             if (saved != null) {
                 for (SavedMessage message : saved) {
                     if (message == null || message.sample == null || message.sample.isBlank()) continue;
-                    // Nie wczytuj historycznych podtytulow — celem jest pasek akcji,
-                    // na ktorym serwer wyswietla nick, wartosc i serce.
-                    if (!isSupportedSource(message.source)) continue;
+                    // Odrzuc historyczne wpisy niezawierajace statusu nick + liczba + serce.
+                    if (!isSupportedSource(message.source) || !isPlayerStatus(message.sample)) continue;
                     MESSAGES.put(normalize(message.sample), message);
                 }
             }
@@ -54,7 +55,7 @@ public final class ServerMessages {
     public static void receive(String source, Text text) {
         if (!isSupportedSource(source) || text == null) return;
         String plain = text.getString();
-        if (plain == null || plain.isBlank()) return;
+        if (plain == null || plain.isBlank() || !isPlayerStatus(plain)) return;
 
         String key = normalize(plain);
         SavedMessage saved = MESSAGES.computeIfAbsent(key, ignored -> new SavedMessage());
@@ -72,6 +73,12 @@ public final class ServerMessages {
 
     private static boolean isSupportedSource(String source) {
         return "Wiadomość na pasku akcji".equals(source);
+    }
+
+    private static boolean isPlayerStatus(String text) {
+        if (text == null) return false;
+        String compact = text.trim().replaceAll("\\s+", " ");
+        return PLAYER_STATUS.matcher(compact).matches();
     }
 
     private static String normalize(String text) {
