@@ -120,7 +120,6 @@ public class KopiaScreen extends Screen {
             selecting = false;
             createRegion();
             ScreenCopy.unfreeze();
-        HudText.unfreeze();
             HudText.unfreeze();
             clearAndInit();
             return true;
@@ -246,6 +245,7 @@ public class KopiaScreen extends Screen {
         selecting = false;
         dragging = false;
         ScreenCopy.unfreeze();
+        HudText.unfreeze();
         Regions.save();
         super.close();
     }
