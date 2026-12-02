@@ -51,10 +51,22 @@ public final class ScreenCopy {
         drawTexture(context, 0f, 0f, screenW, screenH, 0f, 1f, 1f, 0f);
     }
 
-    /** Rysuje w kopii wyłącznie wybrany komunikat HUD-u. */
+    /** Rysuje rzeczywisty wycinek zamrożonej klatki ekranu. */
     public static void draw(DrawContext context, Region region) {
-        HudText.draw(context, region);
-        context.draw();
+        if (copy == null) return;
+        float screenW = context.getScaledWindowWidth();
+        float screenH = context.getScaledWindowHeight();
+
+        float x1 = region.x * screenW;
+        float y1 = region.y * screenH;
+        float x2 = x1 + region.srcW * region.scale * screenW;
+        float y2 = y1 + region.srcH * region.scale * screenH;
+
+        float u1 = region.srcX;
+        float v1 = 1f - region.srcY;
+        float u2 = region.srcX + region.srcW;
+        float v2 = 1f - (region.srcY + region.srcH);
+        drawTexture(context, x1, y1, x2, y2, u1, v1, u2, v2);
     }
 
     private static void drawTexture(DrawContext context, float x1, float y1, float x2, float y2,
