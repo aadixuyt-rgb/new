@@ -101,6 +101,24 @@ public final class HudText {
         collecting = false;
     }
 
+    /**
+     * Maskuje oryginalne piksele wszystkich wierszy tekstu.
+     * W draw() ponownie rysujemy tylko wiersze z liczba i sercem.
+     */
+    public static void recordTextMasks() {
+        TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
+        for (CapturedLine captured : LINES) {
+            BuiltLine line = build(captured);
+            int left = (int) Math.floor(line.left());
+            int top = (int) Math.floor(line.y());
+            int right = (int) Math.ceil(line.right());
+            int height = (int) Math.ceil(renderer.fontHeight * Math.abs(line.scaleY())) + 2;
+            if (right > left && height > 0) {
+                ScreenCopy.recordHudTextMask(left, top - 1, right - left, height);
+            }
+        }
+    }
+
     public static void add(DrawContext context, OrderedText text, int x, int y, int color, boolean shadow) {
         if (!collecting || frozen || text == null) return;
 
@@ -158,7 +176,7 @@ public final class HudText {
 
         float gap = fragment.x > right ? fragment.x - right
                 : left > fragment.right() ? left - fragment.right() : 0f;
-        return gap <= 12.0f;
+        return gap <= 24.0f;
     }
 
     private static BuiltLine build(CapturedLine line) {
@@ -212,6 +230,7 @@ public final class HudText {
         try {
             for (CapturedLine captured : LINES) {
                 BuiltLine line = build(captured);
+                if (!isTargetActionBar(line.plain())) continue;
                 Matcher target = TARGET.matcher(line.plain);
                 boolean moveNumber = KopiaConfig.moveNumberAbove && target.matches();
                 int valueStart = moveNumber ? target.start(2) : -1;
