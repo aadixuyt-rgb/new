@@ -26,12 +26,14 @@ public abstract class DrawContextMixin {
                                      int width, int color, CallbackInfoReturnable<Integer> cir) {
         if (text == null) return;
 
-        // Tylko metody HUD-u wskazane w InGameHudMixin wlaczaja zapisywanie masek.
-        ScreenCopy.recordHudMask(x, y, width, renderer.fontHeight + 2);
-
-        OrderedText ordered = text.asOrderedText();
-        int textX = x + (width - renderer.getWidth(ordered)) / 2;
-        HudText.add((DrawContext) (Object) this, ordered, textX, y, color, true);
+        if (HudText.isTargetActionBar(text)) {
+            OrderedText ordered = text.asOrderedText();
+            int textX = x + (width - renderer.getWidth(ordered)) / 2;
+            HudText.add((DrawContext) (Object) this, ordered, textX, y, color, true);
+        } else {
+            // Pozostale komunikaty z tlem ukrywamy w kopii.
+            ScreenCopy.recordHudTextMask(x, y - 1, width, renderer.fontHeight + 3);
+        }
     }
 
     @Inject(
@@ -147,16 +149,20 @@ public abstract class DrawContextMixin {
     }
 
     private static void recordString(TextRenderer renderer, String text, int x, int y) {
-        if (text != null && !text.isEmpty()) {
-            ScreenCopy.recordHudMask(x, y, renderer.getWidth(text), renderer.fontHeight + 2);
+        if (text != null && !text.isEmpty() && !HudText.isTargetActionBar(text)) {
+            ScreenCopy.recordHudTextMask(x, y, renderer.getWidth(text), renderer.fontHeight + 2);
         }
     }
 
     private static void recordText(TextRenderer renderer, Text text, int x, int y) {
-        ScreenCopy.recordHudMask(x, y, renderer.getWidth(text), renderer.fontHeight + 2);
+        if (text != null && !HudText.isTargetActionBar(text)) {
+            ScreenCopy.recordHudTextMask(x, y, renderer.getWidth(text), renderer.fontHeight + 2);
+        }
     }
 
     private static void recordOrdered(TextRenderer renderer, OrderedText text, int x, int y) {
-        ScreenCopy.recordHudMask(x, y, renderer.getWidth(text), renderer.fontHeight + 2);
+        if (text != null && !HudText.isTargetActionBar(text)) {
+            ScreenCopy.recordHudTextMask(x, y, renderer.getWidth(text), renderer.fontHeight + 2);
+        }
     }
 }
