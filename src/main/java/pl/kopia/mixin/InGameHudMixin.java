@@ -64,6 +64,25 @@ public abstract class InGameHudMixin {
         ScreenCopy.endHudMaskRecording();
     }
 
+    // Ukrywamy pasek glodu tylko w kopii ekranu.
+    @Inject(
+            method = "renderFood(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/entity/player/PlayerEntity;II)V",
+            at = @At("HEAD")
+    )
+    private void kopia$beginFoodMask(DrawContext context, PlayerEntity player,
+                                     int top, int right, CallbackInfo ci) {
+        ScreenCopy.beginHudMaskRecording();
+    }
+
+    @Inject(
+            method = "renderFood(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/entity/player/PlayerEntity;II)V",
+            at = @At("RETURN")
+    )
+    private void kopia$endFoodMask(DrawContext context, PlayerEntity player,
+                                   int top, int right, CallbackInfo ci) {
+        ScreenCopy.endHudMaskRecording();
+    }
+
     // Ukrywamy wyłącznie nazwę przedmiotu pokazywaną po zmianie trzymanego itemu.
     @Inject(
             method = "renderHeldItemTooltip(Lnet/minecraft/client/gui/DrawContext;)V",
