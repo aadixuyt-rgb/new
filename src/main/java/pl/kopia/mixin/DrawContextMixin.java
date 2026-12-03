@@ -22,18 +22,12 @@ public abstract class DrawContextMixin {
             method = "drawTextWithBackground(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/Text;IIII)I",
             at = @At("HEAD")
     )
-    private void kopia$readActionBar(TextRenderer renderer, Text text, int x, int y,
-                                     int width, int color, CallbackInfoReturnable<Integer> cir) {
+    private void kopia$captureTextWithBackground(TextRenderer renderer, Text text, int x, int y,
+                                                 int width, int color, CallbackInfoReturnable<Integer> cir) {
         if (text == null) return;
-
-        if (HudText.isTargetActionBar(text)) {
-            OrderedText ordered = text.asOrderedText();
-            int textX = x + (width - renderer.getWidth(ordered)) / 2;
-            HudText.add((DrawContext) (Object) this, ordered, textX, y, color, true);
-        } else {
-            // Pozostale komunikaty z tlem ukrywamy w kopii.
-            ScreenCopy.recordHudTextMask(x, y - 1, width, renderer.fontHeight + 3);
-        }
+        OrderedText ordered = text.asOrderedText();
+        int textX = x + (width - renderer.getWidth(ordered)) / 2;
+        HudText.add((DrawContext) (Object) this, ordered, textX, y, color, true);
     }
 
     @Inject(
@@ -71,98 +65,101 @@ public abstract class DrawContextMixin {
             method = "drawTextWithShadow(Lnet/minecraft/client/font/TextRenderer;Ljava/lang/String;III)I",
             at = @At("HEAD")
     )
-    private void kopia$recordShadowString(TextRenderer renderer, String text, int x, int y,
-                                          int color, CallbackInfoReturnable<Integer> cir) {
-        recordString(renderer, text, x, y);
+    private void kopia$captureShadowString(TextRenderer renderer, String text, int x, int y,
+                                           int color, CallbackInfoReturnable<Integer> cir) {
+        captureString(renderer, text, x, y, color, true);
     }
 
     @Inject(
             method = "drawTextWithShadow(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/Text;III)I",
             at = @At("HEAD")
     )
-    private void kopia$recordShadowText(TextRenderer renderer, Text text, int x, int y,
-                                        int color, CallbackInfoReturnable<Integer> cir) {
-        if (text != null) recordText(renderer, text, x, y);
+    private void kopia$captureShadowText(TextRenderer renderer, Text text, int x, int y,
+                                         int color, CallbackInfoReturnable<Integer> cir) {
+        captureText(renderer, text, x, y, color, true);
     }
 
     @Inject(
             method = "drawTextWithShadow(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/OrderedText;III)I",
             at = @At("HEAD")
     )
-    private void kopia$recordShadowOrdered(TextRenderer renderer, OrderedText text, int x, int y,
-                                           int color, CallbackInfoReturnable<Integer> cir) {
-        if (text != null) recordOrdered(renderer, text, x, y);
+    private void kopia$captureShadowOrdered(TextRenderer renderer, OrderedText text, int x, int y,
+                                            int color, CallbackInfoReturnable<Integer> cir) {
+        captureOrdered(renderer, text, x, y, color, true);
     }
 
     @Inject(
             method = "drawText(Lnet/minecraft/client/font/TextRenderer;Ljava/lang/String;IIIZ)I",
             at = @At("HEAD")
     )
-    private void kopia$recordString(TextRenderer renderer, String text, int x, int y,
-                                    int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
-        recordString(renderer, text, x, y);
+    private void kopia$captureString(TextRenderer renderer, String text, int x, int y,
+                                     int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
+        captureString(renderer, text, x, y, color, shadow);
     }
 
     @Inject(
             method = "drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/Text;IIIZ)I",
             at = @At("HEAD")
     )
-    private void kopia$recordText(TextRenderer renderer, Text text, int x, int y,
-                                  int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
-        if (text != null) recordText(renderer, text, x, y);
+    private void kopia$captureText(TextRenderer renderer, Text text, int x, int y,
+                                   int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
+        captureText(renderer, text, x, y, color, shadow);
     }
 
     @Inject(
             method = "drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/OrderedText;IIIZ)I",
             at = @At("HEAD")
     )
-    private void kopia$recordOrdered(TextRenderer renderer, OrderedText text, int x, int y,
-                                     int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
-        if (text != null) recordOrdered(renderer, text, x, y);
+    private void kopia$captureOrdered(TextRenderer renderer, OrderedText text, int x, int y,
+                                      int color, boolean shadow, CallbackInfoReturnable<Integer> cir) {
+        captureOrdered(renderer, text, x, y, color, shadow);
     }
 
     @Inject(
             method = "drawCenteredTextWithShadow(Lnet/minecraft/client/font/TextRenderer;Ljava/lang/String;III)V",
             at = @At("HEAD")
     )
-    private void kopia$recordCenteredString(TextRenderer renderer, String text, int centerX, int y,
-                                            int color, CallbackInfo ci) {
-        if (text != null) recordString(renderer, text, centerX - renderer.getWidth(text) / 2, y);
+    private void kopia$captureCenteredString(TextRenderer renderer, String text, int centerX, int y,
+                                             int color, CallbackInfo ci) {
+        if (text != null) captureString(renderer, text, centerX - renderer.getWidth(text) / 2,
+                y, color, true);
     }
 
     @Inject(
             method = "drawCenteredTextWithShadow(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/Text;III)V",
             at = @At("HEAD")
     )
-    private void kopia$recordCenteredText(TextRenderer renderer, Text text, int centerX, int y,
-                                          int color, CallbackInfo ci) {
-        if (text != null) recordText(renderer, text, centerX - renderer.getWidth(text) / 2, y);
+    private void kopia$captureCenteredText(TextRenderer renderer, Text text, int centerX, int y,
+                                           int color, CallbackInfo ci) {
+        if (text != null) captureText(renderer, text, centerX - renderer.getWidth(text) / 2,
+                y, color, true);
     }
 
     @Inject(
             method = "drawCenteredTextWithShadow(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/OrderedText;III)V",
             at = @At("HEAD")
     )
-    private void kopia$recordCenteredOrdered(TextRenderer renderer, OrderedText text, int centerX, int y,
-                                             int color, CallbackInfo ci) {
-        if (text != null) recordOrdered(renderer, text, centerX - renderer.getWidth(text) / 2, y);
+    private void kopia$captureCenteredOrdered(TextRenderer renderer, OrderedText text, int centerX, int y,
+                                              int color, CallbackInfo ci) {
+        if (text != null) captureOrdered(renderer, text, centerX - renderer.getWidth(text) / 2,
+                y, color, true);
     }
 
-    private static void recordString(TextRenderer renderer, String text, int x, int y) {
-        if (text != null && !text.isEmpty() && !HudText.isTargetActionBar(text)) {
-            ScreenCopy.recordHudTextMask(x, y, renderer.getWidth(text), renderer.fontHeight + 2);
-        }
+    private void captureString(TextRenderer renderer, String text, int x, int y,
+                               int color, boolean shadow) {
+        if (text == null || text.isEmpty()) return;
+        captureOrdered(renderer, Text.literal(text).asOrderedText(), x, y, color, shadow);
     }
 
-    private static void recordText(TextRenderer renderer, Text text, int x, int y) {
-        if (text != null && !HudText.isTargetActionBar(text)) {
-            ScreenCopy.recordHudTextMask(x, y, renderer.getWidth(text), renderer.fontHeight + 2);
-        }
+    private void captureText(TextRenderer renderer, Text text, int x, int y,
+                             int color, boolean shadow) {
+        if (text != null) captureOrdered(renderer, text.asOrderedText(), x, y, color, shadow);
     }
 
-    private static void recordOrdered(TextRenderer renderer, OrderedText text, int x, int y) {
-        if (text != null && !HudText.isTargetActionBar(text)) {
-            ScreenCopy.recordHudTextMask(x, y, renderer.getWidth(text), renderer.fontHeight + 2);
+    private void captureOrdered(TextRenderer renderer, OrderedText text, int x, int y,
+                                int color, boolean shadow) {
+        if (text != null) {
+            HudText.add((DrawContext) (Object) this, text, x, y, color, shadow);
         }
     }
 }
