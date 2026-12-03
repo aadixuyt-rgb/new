@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.OrderedText;
+import net.minecraft.text.Text;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -22,6 +23,7 @@ public final class HudText {
             "(?s).*\\d+(?:[.,]\\d+)?\\s*[♥❤♡💗💖](?:\\uFE0F)?.*");
     private static boolean collecting;
     private static boolean frozen;
+    private static boolean replaying;
 
     private static final class Fragment {
         final String plain;
@@ -120,7 +122,7 @@ public final class HudText {
     }
 
     public static void add(DrawContext context, OrderedText text, int x, int y, int color, boolean shadow) {
-        if (!collecting || frozen || text == null) return;
+        if (!collecting || frozen || replaying || text == null) return;
 
         StringBuilder plainBuilder = new StringBuilder();
         text.accept((index, style, codePoint) -> {
@@ -227,6 +229,7 @@ public final class HudText {
         int clipBottom = (int) Math.ceil((region.y + region.srcH * region.scale) * screenH);
 
         context.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
+        replaying = true;
         try {
             for (CapturedLine captured : LINES) {
                 BuiltLine line = build(captured);
@@ -290,6 +293,7 @@ public final class HudText {
                 }
             }
         } finally {
+            replaying = false;
             context.disableScissor();
         }
     }
