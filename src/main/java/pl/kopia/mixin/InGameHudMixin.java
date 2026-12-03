@@ -18,6 +18,13 @@ public abstract class InGameHudMixin {
         ScreenCopy.beginHudFrame();
         ScreenCopy.captureBeforeHud(context);
         HudText.start();
+        ScreenCopy.beginHudTextMaskRecording();
+    }
+
+    @Inject(method = "render", at = @At("RETURN"))
+    private void kopia$stopHudTextMaskRecording(DrawContext context,
+                                                RenderTickCounter tickCounter, CallbackInfo ci) {
+        ScreenCopy.endHudTextMaskRecording();
     }
 
     // Rejestrujemy wyłącznie tekstury rysowane podczas renderowania pancerza.
