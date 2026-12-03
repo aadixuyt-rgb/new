@@ -53,20 +53,16 @@ public final class ScreenCopy {
         float centerX = scaledWidth / 2f;
 
         if (beforeHud != null) {
-            // Caly pasek serc i pancerza po obu stronach srodka ekranu.
+            // Wielowierszowe paski zdrowia i pancerza: ich gorne rzed y
+            // przesuwaja sie w gore, gdy gracz ma wiecej serc.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 104f, scaledHeight - 58f,
-                    centerX + 104f, scaledHeight - 30f);
+                    centerX - 300f, scaledHeight - 290f,
+                    centerX + 190f, scaledHeight - 28f);
 
-            // Numer poziomu nad paskiem szybkiego wyboru.
+            // Poziom doswiadczenia oraz nazwa trzymanego przedmiotu.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 24f, scaledHeight - 46f,
-                    centerX + 24f, scaledHeight - 24f);
-
-            // Nazwa trzymanego przedmiotu wyswietlana nad paskiem.
-            restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 180f, scaledHeight - 73f,
-                    centerX + 180f, scaledHeight - 54f);
+                    centerX - 190f, scaledHeight - 105f,
+                    centerX + 190f, scaledHeight - 24f);
         }
 
         main.beginWrite(false);
@@ -148,6 +144,9 @@ public final class ScreenCopy {
         float u2 = region.srcX + region.srcW;
         float v2 = 1f - (region.srcY + region.srcH);
         drawTexture(context, x1, y1, x2, y2, u1, v1, u2, v2);
+        // Teksty z paska akcji rysujemy ponownie nad obrazem pikselowym,
+        // dzięki czemu nie znikają przy maskowaniu elementów HUD-u.
+        HudText.draw(context, region);
     }
 
     private static void drawTexture(DrawContext context, float x1, float y1, float x2, float y2,
