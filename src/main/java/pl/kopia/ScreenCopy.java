@@ -24,7 +24,6 @@ public final class ScreenCopy {
     private static Framebuffer beforeHud;
     private static boolean frozen;
     private static boolean recordingHudMask;
-    private static boolean recordingHudTextMask;
     private static final List<HudMask> HUD_MASKS = new ArrayList<>();
 
     private record HudMask(int x, int y, int width, int height) {}
@@ -35,15 +34,6 @@ public final class ScreenCopy {
     public static void beginHudFrame() {
         HUD_MASKS.clear();
         recordingHudMask = false;
-        recordingHudTextMask = false;
-    }
-
-    public static void beginHudTextMaskRecording() {
-        recordingHudTextMask = true;
-    }
-
-    public static void endHudTextMaskRecording() {
-        recordingHudTextMask = false;
     }
 
     /** Zbiera obszary rysowane przez aktualnie przechwytywana metode HUD-u. */
@@ -60,9 +50,8 @@ public final class ScreenCopy {
         addHudMask(x, y, width, height);
     }
 
-    /** Ukrywa tekst HUD-u z wyjatkiem wiadomosci z liczba i sercem. */
+    /** Rejestruje obszar tekstu, ktory ma zostac ukryty w kopii. */
     public static void recordHudTextMask(int x, int y, int width, int height) {
-        if (!recordingHudTextMask) return;
         addHudMask(x, y, width, height);
     }
 
@@ -114,6 +103,10 @@ public final class ScreenCopy {
     public static void capture(DrawContext context) {
         if (frozen) return;
         context.draw();
+
+        // Teksty analizujemy jako cale wiersze, zeby zachowac takze nazwe,
+        // gdy kolorowa liczba i serce sa rysowane osobnym fragmentem.
+        HudText.recordTextMasks();
 
         Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
         ensureFramebuffers(main.textureWidth, main.textureHeight);
