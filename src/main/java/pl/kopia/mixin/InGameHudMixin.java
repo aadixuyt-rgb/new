@@ -20,6 +20,7 @@ public abstract class InGameHudMixin {
         HudText.start();
     }
 
+    // Rejestrujemy wyłącznie tekstury rysowane podczas renderowania pancerza.
     @Inject(
             method = "renderArmor(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/entity/player/PlayerEntity;IIII)V",
             at = @At("HEAD")
@@ -40,6 +41,7 @@ public abstract class InGameHudMixin {
         ScreenCopy.endHudMaskRecording();
     }
 
+    // Rejestrujemy wyłącznie rzędy serc rysowane przez metodę paska zdrowia.
     @Inject(
             method = "renderHealthBar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/entity/player/PlayerEntity;IIIIFIIIZ)V",
             at = @At("HEAD")
@@ -62,22 +64,7 @@ public abstract class InGameHudMixin {
         ScreenCopy.endHudMaskRecording();
     }
 
-    @Inject(
-            method = "renderExperienceLevel(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
-            at = @At("HEAD")
-    )
-    private void kopia$beginLevelMask(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
-        ScreenCopy.beginHudMaskRecording();
-    }
-
-    @Inject(
-            method = "renderExperienceLevel(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
-            at = @At("RETURN")
-    )
-    private void kopia$endLevelMask(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
-        ScreenCopy.endHudMaskRecording();
-    }
-
+    // Ukrywamy wyłącznie nazwę przedmiotu pokazywaną po zmianie trzymanego itemu.
     @Inject(
             method = "renderHeldItemTooltip(Lnet/minecraft/client/gui/DrawContext;)V",
             at = @At("HEAD")
