@@ -63,16 +63,6 @@ public abstract class InGameHudMixin {
     }
 
     @Inject(
-            method = "drawHeart(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/gui/hud/InGameHud$HeartType;IIZZZ)V",
-            at = @At("HEAD")
-    )
-    private void kopia$recordHeart(DrawContext context, InGameHud.HeartType type,
-                                   int x, int y, boolean hardcore, boolean blinking,
-                                   boolean half, CallbackInfo ci) {
-        ScreenCopy.recordHudMask(x, y, 9, 9);
-    }
-
-    @Inject(
             method = "renderExperienceLevel(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
             at = @At("HEAD")
     )
