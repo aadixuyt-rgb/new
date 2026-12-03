@@ -15,13 +15,63 @@ import net.minecraft.client.render.VertexFormats;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL30;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Przechowuje nieruchoma klatke i przygotowuje kopie bez wybranych elementow HUD-u. */
 public final class ScreenCopy {
     private static Framebuffer copy;
     private static Framebuffer beforeHud;
     private static boolean frozen;
+    private static boolean recordingHudMask;
+    private static final List<HudMask> HUD_MASKS = new ArrayList<>();
+
+    private record HudMask(int x, int y, int width, int height) {}
 
     private ScreenCopy() {}
+
+    /** Rozpoczyna zbieranie precyzyjnych obszarow wybranych elementow HUD-u dla nowej klatki. */
+    public static void beginHudFrame() {
+        HUD_MASKS.clear();
+        recordingHudMask = false;
+    }
+
+    /** Zbiera obszary rysowane przez aktualnie przechwytywana metode HUD-u. */
+    public static void beginHudMaskRecording() {
+        recordingHudMask = true;
+    }
+
+    public static void endHudMaskRecording() {
+        recordingHudMask = false;
+    }
+
+    public static void recordHudMask(int x, int y, int width, int height) {
+        if (!recordingHudMask || !shouldCapture() || width <= 0 || height <= 0) return;
+
+        int left = x - 1;
+        int top = y - 1;
+        int right = x + width + 1;
+        int bottom = y + height + 1;
+
+        // Laczymy sasiadujace ikony w jednym wierszu, aby ograniczyc liczbe blitow.
+        for (int i = 0; i < HUD_MASKS.size(); i++) {
+            HudMask old = HUD_MASKS.get(i);
+            int oldRight = old.x() + old.width();
+            int oldBottom = old.y() + old.height();
+            if (Math.abs(old.y() - top) <= 2 && Math.abs(old.height() - (bottom - top)) <= 2
+                    && left <= oldRight + 2 && right >= old.x() - 2) {
+                int mergedLeft = Math.min(left, old.x());
+                int mergedTop = Math.min(top, old.y());
+                int mergedRight = Math.max(right, oldRight);
+                int mergedBottom = Math.max(bottom, oldBottom);
+                HUD_MASKS.set(i, new HudMask(mergedLeft, mergedTop,
+                        mergedRight - mergedLeft, mergedBottom - mergedTop));
+                return;
+            }
+        }
+
+        HUD_MASKS.add(new HudMask(left, top, right - left, bottom - top));
+    }
 
     /** Zapamietuje obraz swiata przed narysowaniem HUD-u. */
     public static void captureBeforeHud(DrawContext context) {
@@ -48,30 +98,14 @@ public final class ScreenCopy {
         ensureFramebuffers(main.textureWidth, main.textureHeight);
         copyFramebuffer(main, copy, main.textureWidth, main.textureHeight);
 
-        int scaledWidth = context.getScaledWindowWidth();
-        int scaledHeight = context.getScaledWindowHeight();
-        float centerX = scaledWidth / 2f;
-
         if (beforeHud != null) {
-            // Ikony pancerza znajdujące się nad sercami, po lewej stronie ekranu.
-            restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 420f, scaledHeight - 292f,
-                    centerX - 210f, scaledHeight - 235f);
-
-            // Wielowierszowe serca gracza. Pasek jedzenia po prawej zostaje widoczny.
-            restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 420f, scaledHeight - 235f,
-                    centerX - 8f, scaledHeight - 45f);
-
-            // Sam numer poziomu doświadczenia.
-            restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 24f, scaledHeight - 85f,
-                    centerX + 24f, scaledHeight - 60f);
-
-            // Krótki obszar nazwy trzymanego przedmiotu nad paskiem szybkiego wyboru.
-            restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 150f, scaledHeight - 60f,
-                    centerX + 150f, scaledHeight - 42f);
+            // Odtwarzamy tylko piksele narysowane przez konkretne metody HUD-u.
+            // Nie ma już dużych prostokątów, które mogłyby zasłonić wiadomość paska akcji.
+            for (HudMask mask : HUD_MASKS) {
+                restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
+                        mask.x(), mask.y(),
+                        mask.x() + mask.width(), mask.y() + mask.height());
+            }
         }
 
         main.beginWrite(false);
