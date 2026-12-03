@@ -17,13 +17,4 @@ public abstract class InGameHudMixin {
         ScreenCopy.captureBeforeHud(context);
         HudText.start();
     }
-
-    @Inject(
-            method = "renderTitleAndSubtitle(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
-            at = @At("HEAD")
-    )
-    private void kopia$captureBeforeTitleSubtitle(DrawContext context, RenderTickCounter tickCounter,
-                                                  CallbackInfo ci) {
-        ScreenCopy.captureBeforeTitleSubtitle(context);
-    }
 }
