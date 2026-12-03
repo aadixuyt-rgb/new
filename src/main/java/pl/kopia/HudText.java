@@ -17,7 +17,9 @@ import java.util.regex.Pattern;
 public final class HudText {
     private static final List<CapturedLine> LINES = new ArrayList<>();
     private static final Pattern TARGET = Pattern.compile(
-            "^(.+?)\\s+(\\d+(?:[.,]\\d+)?\\s*[♥❤♡](?:\\uFE0F)?)(.*)$");
+            "^(.+?)\\s+(\\d+(?:[.,]\\d+)?\\s*[♥❤♡💗💖](?:\\uFE0F)?)(.*)$");
+    private static final Pattern KEEP_ACTION_BAR = Pattern.compile(
+            "(?s).*\\d+(?:[.,]\\d+)?\\s*[♥❤♡💗💖](?:\\uFE0F)?.*");
     private static boolean collecting;
     private static boolean frozen;
 
@@ -56,6 +58,25 @@ public final class HudText {
                              float y, float scaleX, float scaleY) {}
 
     private HudText() {}
+
+    /** Zostawia wiadomosci, w ktorych liczba jest bezposrednio polaczona z symbolem serca. */
+    public static boolean isTargetActionBar(Text text) {
+        return text != null && isTargetActionBar(text.getString());
+    }
+
+    public static boolean isTargetActionBar(String text) {
+        return text != null && KEEP_ACTION_BAR.matcher(text).matches();
+    }
+
+    public static boolean isTargetActionBar(OrderedText text) {
+        if (text == null) return false;
+        StringBuilder plain = new StringBuilder();
+        text.accept((index, style, codePoint) -> {
+            plain.appendCodePoint(codePoint);
+            return true;
+        });
+        return isTargetActionBar(plain.toString());
+    }
 
     public static void start() {
         if (frozen) {
