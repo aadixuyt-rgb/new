@@ -98,6 +98,9 @@ public final class ScreenCopy {
         ensureFramebuffers(main.textureWidth, main.textureHeight);
         copyFramebuffer(main, copy, main.textureWidth, main.textureHeight);
 
+        int scaledWidth = context.getScaledWindowWidth();
+        int scaledHeight = context.getScaledWindowHeight();
+
         if (beforeHud != null) {
             // Odtwarzamy tylko piksele narysowane przez konkretne metody HUD-u.
             // Nie ma już dużych prostokątów, które mogłyby zasłonić wiadomość paska akcji.
