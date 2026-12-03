@@ -24,6 +24,7 @@ public final class ScreenCopy {
     private static Framebuffer beforeHud;
     private static boolean frozen;
     private static boolean recordingHudMask;
+    private static boolean recordingHudTextMask;
     private static final List<HudMask> HUD_MASKS = new ArrayList<>();
 
     private record HudMask(int x, int y, int width, int height) {}
@@ -34,6 +35,15 @@ public final class ScreenCopy {
     public static void beginHudFrame() {
         HUD_MASKS.clear();
         recordingHudMask = false;
+        recordingHudTextMask = false;
+    }
+
+    public static void beginHudTextMaskRecording() {
+        recordingHudTextMask = true;
+    }
+
+    public static void endHudTextMaskRecording() {
+        recordingHudTextMask = false;
     }
 
     /** Zbiera obszary rysowane przez aktualnie przechwytywana metode HUD-u. */
@@ -46,20 +56,31 @@ public final class ScreenCopy {
     }
 
     public static void recordHudMask(int x, int y, int width, int height) {
-        if (!recordingHudMask || !shouldCapture() || width <= 0 || height <= 0) return;
+        if (!recordingHudMask) return;
+        addHudMask(x, y, width, height);
+    }
+
+    /** Ukrywa tekst HUD-u z wyjatkiem wiadomosci z liczba i sercem. */
+    public static void recordHudTextMask(int x, int y, int width, int height) {
+        if (!recordingHudTextMask) return;
+        addHudMask(x, y, width, height);
+    }
+
+    private static void addHudMask(int x, int y, int width, int height) {
+        if (!shouldCapture() || width <= 0 || height <= 0) return;
 
         int left = x - 1;
         int top = y - 1;
         int right = x + width + 1;
         int bottom = y + height + 1;
 
-        // Laczymy sasiadujace ikony w jednym wierszu, aby ograniczyc liczbe blitow.
+        // Laczymy nakladajace sie obszary tekstu/ikon, aby uniknac zbednych kopii pikseli.
         for (int i = 0; i < HUD_MASKS.size(); i++) {
             HudMask old = HUD_MASKS.get(i);
             int oldRight = old.x() + old.width();
             int oldBottom = old.y() + old.height();
-            if (Math.abs(old.y() - top) <= 2 && Math.abs(old.height() - (bottom - top)) <= 2
-                    && left <= oldRight + 2 && right >= old.x() - 2) {
+            if (left <= oldRight + 1 && right >= old.x() - 1
+                    && top <= oldBottom + 1 && bottom >= old.y() - 1) {
                 int mergedLeft = Math.min(left, old.x());
                 int mergedTop = Math.min(top, old.y());
                 int mergedRight = Math.max(right, oldRight);
