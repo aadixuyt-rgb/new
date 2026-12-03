@@ -53,16 +53,21 @@ public final class ScreenCopy {
         float centerX = scaledWidth / 2f;
 
         if (beforeHud != null) {
-            // Wielowierszowe paski zdrowia i pancerza: ich gorne rzed y
-            // przesuwaja sie w gore, gdy gracz ma wiecej serc.
+            // Serca i pancerz po lewej stronie paska szybkiego wyboru.
+            // Wiele rzędów serc może sięgać wysoko nad zwykły pasek HUD-u.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 300f, scaledHeight - 290f,
-                    centerX + 190f, scaledHeight - 28f);
+                    centerX - 420f, scaledHeight - 290f,
+                    centerX - 8f, scaledHeight - 28f);
 
-            // Poziom doswiadczenia oraz nazwa trzymanego przedmiotu.
+            // Sam numer poziomu, bez zasłaniania paska doświadczenia po prawej.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 190f, scaledHeight - 105f,
-                    centerX + 190f, scaledHeight - 24f);
+                    centerX - 23f, scaledHeight - 100f,
+                    centerX + 23f, scaledHeight - 20f);
+
+            // Nazwa przedmiotu wyświetlana nad paskiem szybkiego wyboru.
+            restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
+                    centerX - 190f, scaledHeight - 87f,
+                    centerX + 190f, scaledHeight - 55f);
         }
 
         main.beginWrite(false);
