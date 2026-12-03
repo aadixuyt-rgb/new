@@ -19,30 +19,18 @@ import org.lwjgl.opengl.GL30;
 public final class ScreenCopy {
     private static Framebuffer copy;
     private static Framebuffer beforeHud;
-    private static Framebuffer beforeTitleSubtitle;
     private static boolean frozen;
 
     private ScreenCopy() {}
 
     /** Zapamietuje obraz swiata przed narysowaniem HUD-u. */
     public static void captureBeforeHud(DrawContext context) {
-        captureSnapshot(context, true);
-    }
-
-    /** Zapamietuje obraz przed narysowaniem podtytulu, ale juz z pozostala czescia HUD-u. */
-    public static void captureBeforeTitleSubtitle(DrawContext context) {
-        captureSnapshot(context, false);
-    }
-
-    private static void captureSnapshot(DrawContext context, boolean hudSnapshot) {
         if (frozen || !shouldCapture()) return;
 
         context.draw();
         Framebuffer main = MinecraftClient.getInstance().getFramebuffer();
         ensureFramebuffers(main.textureWidth, main.textureHeight);
-
-        Framebuffer target = hudSnapshot ? beforeHud : beforeTitleSubtitle;
-        copyFramebuffer(main, target, main.textureWidth, main.textureHeight);
+        copyFramebuffer(main, beforeHud, main.textureWidth, main.textureHeight);
         main.beginWrite(false);
     }
 
@@ -51,6 +39,7 @@ public final class ScreenCopy {
         return client.currentScreen instanceof KopiaScreen || !Regions.LIST.isEmpty();
     }
 
+    /** Tworzy obraz kopii i przywraca tlo zamiast wybranych elementow HUD-u. */
     public static void capture(DrawContext context) {
         if (frozen) return;
         context.draw();
@@ -63,26 +52,21 @@ public final class ScreenCopy {
         int scaledHeight = context.getScaledWindowHeight();
         float centerX = scaledWidth / 2f;
 
-        // Zdrowie i pancerz: lewa polowa paska nad paskiem szybkiego wyboru.
         if (beforeHud != null) {
+            // Caly pasek serc i pancerza po obu stronach srodka ekranu.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 94f, scaledHeight - 55f, centerX, scaledHeight - 27f);
+                    centerX - 104f, scaledHeight - 58f,
+                    centerX + 104f, scaledHeight - 30f);
 
-            // Sam numer poziomu, bez usuwania paska doswiadczenia.
+            // Numer poziomu nad paskiem szybkiego wyboru.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 18f, scaledHeight - 43f, centerX + 18f, scaledHeight - 26f);
+                    centerX - 24f, scaledHeight - 46f,
+                    centerX + 24f, scaledHeight - 24f);
 
             // Nazwa trzymanego przedmiotu wyswietlana nad paskiem.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 180f, scaledHeight - 73f, centerX + 180f, scaledHeight - 54f);
-        }
-
-        // Przywracamy pas podtytulu z klatki zapisanej tuz przed jego narysowaniem.
-        // Tytul, celownik i reszta HUD-u pozostaja z oryginalnej klatki.
-        if (beforeTitleSubtitle != null) {
-            restoreRect(beforeTitleSubtitle, copy, scaledWidth, scaledHeight,
-                    centerX - 300f, scaledHeight / 2f + 1f,
-                    centerX + 300f, scaledHeight / 2f + 23f);
+                    centerX - 180f, scaledHeight - 73f,
+                    centerX + 180f, scaledHeight - 54f);
         }
 
         main.beginWrite(false);
@@ -91,7 +75,6 @@ public final class ScreenCopy {
     private static void ensureFramebuffers(int width, int height) {
         copy = ensure(copy, width, height);
         beforeHud = ensure(beforeHud, width, height);
-        beforeTitleSubtitle = ensure(beforeTitleSubtitle, width, height);
     }
 
     private static Framebuffer ensure(Framebuffer framebuffer, int width, int height) {
@@ -125,7 +108,6 @@ public final class ScreenCopy {
         int bottom = clamp((int) Math.ceil(y2 * scaleY), 0, height);
         if (right <= left || bottom <= top) return;
 
-        // OpenGL uzywa poczatku ukladu wspolrzednych w lewym dolnym rogu.
         int glBottom = height - bottom;
         int glTop = height - top;
 
