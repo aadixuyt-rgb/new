@@ -10,13 +10,14 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Zbiera tekst HUD-u podczas rysowania, bez nasłuchiwania pakietów serwera. */
 public final class HudText {
     private static final List<CapturedLine> LINES = new ArrayList<>();
     private static final Pattern TARGET = Pattern.compile(
-            "^\\S+\\s+\\d+(?:[.,]\\d+)?\\s*[♥❤♡](?:\\uFE0F)?$");
+            "^(.+?)\\s+(\\d+(?:[.,]\\d+)?\\s*[♥❤♡](?:\\uFE0F)?)(.*)$");
     private static boolean collecting;
     private static boolean frozen;
 
@@ -190,16 +191,10 @@ public final class HudText {
         try {
             for (CapturedLine captured : LINES) {
                 BuiltLine line = build(captured);
-                boolean moveNumber = KopiaConfig.moveNumberAbove
-                        && TARGET.matcher(line.plain).matches();
-
-                int separator = moveNumber ? firstWhitespace(line.plain) : -1;
-                int valueStart = Math.max(0, separator);
-                while (valueStart < line.plain.length()
-                        && Character.isWhitespace(line.plain.charAt(valueStart))) {
-                    valueStart++;
-                }
-                final int finalValueStart = valueStart;
+                Matcher target = TARGET.matcher(line.plain);
+                boolean moveNumber = KopiaConfig.moveNumberAbove && target.matches();
+                int valueStart = moveNumber ? target.start(2) : -1;
+                int valueEnd = moveNumber ? target.end(2) : -1;
 
                 float lineBottom = line.y + renderer.fontHeight * Math.abs(line.scaleY);
                 float lineTop = Math.min(line.y, lineBottom);
@@ -224,6 +219,7 @@ public final class HudText {
 
                 List<Glyph> nickGlyphs = new ArrayList<>();
                 List<Glyph> valueGlyphs = new ArrayList<>();
+                List<Glyph> trailingGlyphs = new ArrayList<>();
 
                 for (Part part : line.parts) {
                     Fragment fragment = part.fragment();
@@ -234,10 +230,12 @@ public final class HudText {
                         OrderedText glyph = OrderedText.styled(codePoint, style);
                         float glyphOffset = part.offset() + cursor[0];
                         Glyph value = new Glyph(glyphOffset, glyph, fragment.color, fragment.shadow);
-                        if (charCursor[0] < separator) {
+                        if (charCursor[0] < valueStart) {
                             nickGlyphs.add(value);
-                        } else if (charCursor[0] >= finalValueStart) {
+                        } else if (charCursor[0] < valueEnd) {
                             valueGlyphs.add(value);
+                        } else {
+                            trailingGlyphs.add(value);
                         }
                         cursor[0] += renderer.getWidth(glyph);
                         charCursor[0] += Character.charCount(codePoint);
@@ -246,6 +244,8 @@ public final class HudText {
                 }
 
                 drawGlyphs(context, renderer, nickGlyphs, destinationX, destinationY,
+                        0f, scaleX, scaleY);
+                drawGlyphs(context, renderer, trailingGlyphs, destinationX, destinationY,
                         0f, scaleX, scaleY);
 
                 if (!valueGlyphs.isEmpty()) {
