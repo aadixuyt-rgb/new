@@ -53,21 +53,25 @@ public final class ScreenCopy {
         float centerX = scaledWidth / 2f;
 
         if (beforeHud != null) {
-            // Serca i pancerz po lewej stronie paska szybkiego wyboru.
-            // Wiele rzędów serc może sięgać wysoko nad zwykły pasek HUD-u.
+            // Ikony pancerza znajdujące się nad sercami, po lewej stronie ekranu.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 420f, scaledHeight - 290f,
-                    centerX - 8f, scaledHeight - 28f);
+                    centerX - 420f, scaledHeight - 292f,
+                    centerX - 210f, scaledHeight - 235f);
 
-            // Sam numer poziomu, bez zasłaniania paska doświadczenia po prawej.
+            // Wielowierszowe serca gracza. Pasek jedzenia po prawej zostaje widoczny.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 23f, scaledHeight - 100f,
-                    centerX + 23f, scaledHeight - 20f);
+                    centerX - 420f, scaledHeight - 235f,
+                    centerX - 8f, scaledHeight - 45f);
 
-            // Nazwa przedmiotu wyświetlana nad paskiem szybkiego wyboru.
+            // Sam numer poziomu doświadczenia.
             restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
-                    centerX - 190f, scaledHeight - 87f,
-                    centerX + 190f, scaledHeight - 55f);
+                    centerX - 24f, scaledHeight - 85f,
+                    centerX + 24f, scaledHeight - 60f);
+
+            // Krótki obszar nazwy trzymanego przedmiotu nad paskiem szybkiego wyboru.
+            restoreRect(beforeHud, copy, scaledWidth, scaledHeight,
+                    centerX - 150f, scaledHeight - 60f,
+                    centerX + 150f, scaledHeight - 42f);
         }
 
         main.beginWrite(false);
