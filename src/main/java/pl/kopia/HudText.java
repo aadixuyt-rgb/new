@@ -288,7 +288,8 @@ public final class HudText {
                 if (!valueGlyphs.isEmpty()) {
                     float valueAnchor = valueGlyphs.get(0).offset();
                     float valueY = destinationY - renderer.fontHeight * Math.abs(scaleY);
-                    drawGlyphs(context, renderer, valueGlyphs, destinationX, valueY,
+                    drawGlyphs(context, renderer, valueGlyphs,
+                            destinationX + valueAnchor * scaleX, valueY,
                             valueAnchor, scaleX, scaleY);
                 }
             }
