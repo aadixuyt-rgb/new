@@ -196,14 +196,8 @@ public final class HudText {
                 int valueStart = moveNumber ? target.start(2) : -1;
                 int valueEnd = moveNumber ? target.end(2) : -1;
 
-                float lineBottom = line.y + renderer.fontHeight * Math.abs(line.scaleY);
-                float lineTop = Math.min(line.y, lineBottom);
-                lineBottom = Math.max(line.y, lineBottom);
-                if (line.left < selectionLeft || line.right > selectionRight
-                        || lineTop < selectionTop || lineBottom > selectionBottom) {
-                    continue;
-                }
-
+                // Nie odrzucaj całej wiadomości, gdy zaznaczenie obejmuje tylko jej część.
+                // Scissor poniżej przytnie tekst do obszaru kopii.
                 float destinationX = region.x * screenW
                         + (line.left - selectionLeft) * region.scale;
                 float destinationY = region.y * screenH
