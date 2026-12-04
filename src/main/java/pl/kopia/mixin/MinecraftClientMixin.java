@@ -9,27 +9,30 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin {
-    private static final long KOPIA_FIRE_CHARGE_COOLDOWN_NANOS = 1_500_000_000L;
-    private static long kopia$nextFireChargeUseNanos;
+    private static final long KOPIA_ITEM_USE_COOLDOWN_NANOS = 1_500_000_000L;
+    private static long kopia$nextLimitedItemUseNanos;
 
-    // Ogranicza prawy przycisk tylko wtedy, gdy Fire Charge jest w jednej z rak.
+    // Ogranicza prawy przycisk, gdy Fire Charge albo barszcz jest w jednej z rak.
     // Przytrzymanie przycisku nie omija limitu: kolejna proba przejdzie po 1,5 s.
     @Inject(method = "doItemUse()V", at = @At("HEAD"), cancellable = true)
-    private void kopia$limitFireChargeUse(CallbackInfo ci) {
+    private void kopia$limitSelectedItemUse(CallbackInfo ci) {
         MinecraftClient client = (MinecraftClient) (Object) this;
         if (client.player == null) return;
 
-        boolean holdingFireCharge =
-                client.player.getMainHandStack().isOf(Items.FIRE_CHARGE)
-                        || client.player.getOffHandStack().isOf(Items.FIRE_CHARGE);
-        if (!holdingFireCharge) return;
+        boolean holdingLimitedItem = isLimitedItem(client.player.getMainHandStack().getItem())
+                || isLimitedItem(client.player.getOffHandStack().getItem());
+        if (!holdingLimitedItem) return;
 
         long now = System.nanoTime();
-        if (now < kopia$nextFireChargeUseNanos) {
+        if (now < kopia$nextLimitedItemUseNanos) {
             ci.cancel();
             return;
         }
 
-        kopia$nextFireChargeUseNanos = now + KOPIA_FIRE_CHARGE_COOLDOWN_NANOS;
+        kopia$nextLimitedItemUseNanos = now + KOPIA_ITEM_USE_COOLDOWN_NANOS;
+    }
+
+    private static boolean isLimitedItem(net.minecraft.item.Item item) {
+        return item == Items.FIRE_CHARGE || item == Items.BEETROOT_SOUP;
     }
 }
